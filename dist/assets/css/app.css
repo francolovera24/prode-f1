@@ -394,6 +394,7 @@ input[type=color] { width: 56px; height: 44px; padding: 4px; background: var(--c
 .chart { width: 100%; height: auto; display: block; }
 .chart .grid-line { stroke: rgba(255,255,255,0.06); }
 .chart .axis-label { fill: var(--text-dim); font: 600 10px var(--font-body); letter-spacing: 0.04em; }
+.chart .x-label { letter-spacing: 0; font-size: 9px; }
 .chart .series { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { stroke: var(--bg); stroke-width: 2; }
 .chart .end-label { font: 700 11px var(--font-body); }
@@ -452,10 +453,13 @@ body.page-gala { background: #07080B; overflow: hidden; }
 .gala { position: fixed; inset: 0; display: flex; flex-direction: column; }
 .gala::before { content: ""; position: absolute; inset: 0; background: radial-gradient(50% 45% at 50% 40%, rgba(241,44,56,0.22), transparent 70%); pointer-events: none; }
 .gala .stage { position: relative; flex: 1; display: grid; place-items: center; padding: 24px 20px; overflow-y: auto; text-align: center; }
-.gala .slide { width: 100%; max-width: 1100px; animation: rise .6s ease both; }
+.gala .slide { width: 100%; max-width: 1100px; margin-inline: auto; text-align: center; animation: rise .6s ease both; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
-.gala h1 { font-size: clamp(70px, 16vw, 190px); line-height: 0.85; }
-.gala h2 { font-size: clamp(40px, 7vw, 78px); }
+.gala h1 { font-size: clamp(70px, 12vw, 150px); line-height: 0.9; text-align: center; }
+.gala h2 { font-size: clamp(40px, 6vw, 72px); text-align: center; }
+.gala .people.mini { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; margin: 28px auto 0; }
+.gala .person.mini { flex: 0 1 240px; width: 240px; max-width: 100%; }
+.gala .person.mini .body { justify-content: center; }
 .gala .kicker { font-size: 12px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 14px; }
 .gala .winner-name { font-size: 60px; margin-top: 20px; }
 .gala .winner-pts { font: 800 34px/1 var(--font-display); color: var(--gold); margin-top: 10px; }
@@ -470,8 +474,8 @@ body.page-gala { background: #07080B; overflow: hidden; }
 .gala .rest div { display: flex; gap: 14px; align-items: center; padding: 10px 16px; background: rgba(255,255,255,0.04); border-radius: 12px; }
 .gala .rest b { font: 800 22px/1 var(--font-display); width: 40px; color: var(--text-muted); }
 .gala .rest span { flex: 1; font-weight: 600; }
-.final-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; max-width: 760px; margin: 30px auto 0; }
-.final-podium > div { border-radius: 16px 16px 0 0; padding: 18px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)); border-top: 4px solid var(--c); }
+.final-podium { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px; max-width: 760px; margin: 30px auto 0; }
+.final-podium > div { flex: 0 1 220px; width: 220px; max-width: 100%; border-radius: 16px 16px 0 0; padding: 18px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)); border-top: 4px solid var(--c); }
 .final-podium .p { font: 800 46px/1 var(--font-display); color: var(--c); }
 .final-podium .n { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .final-podium .h1 { min-height: 300px; order: 2; }

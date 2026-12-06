@@ -12,7 +12,7 @@ export interface ChartOptions {
   titles?: string[];
   series: Series[];
   mode: "position" | "points";
-  /** cantidad de fechas visibles (para la animación de replay) */
+  /** Fechas visibles. Un decimal dibuja el tramo hacia la fecha siguiente. */
   upto?: number;
 }
 
@@ -42,31 +42,44 @@ export function lineChart(o: ChartOptions): string {
   const grid = ticks
     .map((t) => `<line class="grid-line" x1="${M.l}" x2="${W - M.r}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-label" x="${M.l - 10}" y="${y(t) + 3.5}" text-anchor="end">${o.mode === "position" ? `${t}º` : t}</text>`)
     .join("");
-  const every = Math.ceil(n / 12);
   const xl = o.labels
-    .map((l, i) => (i % every === 0 || i === n - 1 ? `<text class="axis-label" x="${x(i)}" y="${H - M.b + 20}" text-anchor="middle">${esc(l)}${o.titles?.[i] ? `<title>${esc(o.titles[i])}</title>` : ""}</text>` : ""))
+    .map((l, i) => `<text class="axis-label x-label" x="${x(i)}" y="${H - M.b + 20}" text-anchor="middle">${esc(l)}${o.titles?.[i] ? `<title>${esc(o.titles[i])}</title>` : ""}</text>`)
     .join("");
 
+  const shown = Math.min(Math.max(upto, 0), n);
+  const complete = Math.floor(shown);
+  const frac = shown - complete;
   const lines = o.series
     .map((s) => {
       const pts: [number, number][] = [];
       let d = "";
       let pen = false;
-      for (let i = 0; i < upto; i++) {
+      const pointAt = (i: number, v: number): [number, number] => [x(i), y(v)];
+      for (let i = 0; i < complete && i < n; i++) {
         const v = s.values[i];
         if (v === null || v === undefined) {
           pen = false;
           continue;
         }
-        const p: [number, number] = [x(i), y(v)];
+        const p = pointAt(i, v);
         d += `${pen ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`;
         pen = true;
         pts.push(p);
       }
-      if (!pts.length) return "";
-      const last = pts[pts.length - 1];
+      let head = pts[pts.length - 1];
+      if (frac > 0 && complete >= 1 && complete < n) {
+        const prev = s.values[complete - 1];
+        const next = s.values[complete];
+        if (typeof prev === "number" && typeof next === "number" && head) {
+          const b = pointAt(complete, next);
+          head = [head[0] + (b[0] - head[0]) * frac, head[1] + (b[1] - head[1]) * frac];
+          d += `L${head[0].toFixed(1)},${head[1].toFixed(1)}`;
+        }
+      }
+      if (!head) return "";
       const dots = pts.length <= 30 ? pts.map(([px, py]) => `<circle class="dot" cx="${px}" cy="${py}" r="3.5" fill="${s.color}"/>`).join("") : "";
-      return `<g><title>${esc(s.name)}</title><path class="series" d="${d}" stroke="${s.color}"/>${dots}<text class="end-label" x="${last[0] + 9}" y="${last[1] + 4}" fill="${s.color}">${esc(s.name.length > 14 ? s.name.slice(0, 13) + "…" : s.name)}</text></g>`;
+      const tip = frac > 0 ? `<circle class="dot" cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="4.5" fill="${s.color}"/>` : "";
+      return `<g><title>${esc(s.name)}</title><path class="series" d="${d}" stroke="${s.color}"/>${dots}${tip}<text class="end-label" x="${head[0] + 9}" y="${head[1] + 4}" fill="${s.color}">${esc(s.name.length > 14 ? s.name.slice(0, 13) + "…" : s.name)}</text></g>`;
     })
     .join("");
 

@@ -20,9 +20,6 @@ export function syncPanel(sync: SyncState | null): string {
   }`;
 }
 
-const shortGp = (name: string | null) =>
-  (name ?? "").replace(/^Gran Premio de(l| la| los)?\s+/i, "").slice(0, 3).toUpperCase() || "GP";
-
 /** Series del gráfico de evolución, ordenadas por la posición actual */
 export function historySeries(d: SeasonData, limit?: number): { labels: string[]; titles: string[]; series: Series[]; points: Series[] } {
   const rounds = [...new Set(d.history.map((h) => h.round))].sort((a, b) => a - b);
@@ -36,7 +33,7 @@ export function historySeries(d: SeasonData, limit?: number): { labels: string[]
       return { id, name: p?.display_name ?? "Participante", color: personColour(p, i), values: rounds.map((r) => byRound.get(r) ?? null) };
     });
   return {
-    labels: rounds.map((r) => `R${r} ${shortGp(names.get(r) ?? null)}`),
+    labels: rounds.map((r) => `R${r}`),
     titles: rounds.map((r) => `Ronda ${r} · ${names.get(r) ?? ""}`),
     series: build("position"),
     points: build("total_points"),

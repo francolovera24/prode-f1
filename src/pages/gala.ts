@@ -4,7 +4,7 @@ import { configured } from "../lib/sb";
 import { $, avatar, empty, errorBox, esc } from "../lib/ui";
 import { historySeries } from "../lib/widgets";
 
-const STEP_MS = 1400;
+const SEGMENT_MS = 1100;
 const MEDAL = ["var(--gold)", "var(--silver)", "var(--bronze)"];
 
 function slides(d: SeasonData): string[] {
@@ -25,7 +25,7 @@ function slides(d: SeasonData): string[] {
     `<div class="slide"><div class="kicker">${esc(d.season.name)}</div><h1>F1 PRODE</h1><h2 class="gold-text" style="margin-top:12px">Gala de premiación</h2></div>`,
     `<div class="slide"><div class="kicker">${ids.length} participantes</div><h2>Los protagonistas</h2>${
       ids.length
-        ? `<div class="people mini" style="margin-top:24px;text-align:left">${ids
+        ? `<div class="people mini">${ids
             .map((id, i) => `<div class="person mini" style="--c:${personColour(d.profiles.get(id), i)}"><div class="bar"></div><div class="body">${avatar(d.profiles.get(id), 40, { square: true })}<h3>${esc(name(id))}</h3></div></div>`)
             .join("")}</div>`
         : empty("users", "La grilla se está armando", "Cuando los participantes confirmen sus predicciones, sus fichas aparecen en esta galería.")
@@ -70,7 +70,11 @@ async function main() {
     let i = 0;
     let frame = 0;
     let playing = true;
-    let timer = 0;
+    let raf = 0;
+    let elapsed = 0;
+    let lastTick = 0;
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
     const drawChart = () => {
       const el = $("#race-chart");
@@ -79,18 +83,30 @@ async function main() {
         ? lineChart({ labels: h.labels, titles: h.titles, series: h.series, mode: "position", upto: frame })
         : empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.");
     };
-    const animate = () => {
-      clearInterval(timer);
-      if (!playing || !h.labels.length) return;
-      timer = window.setInterval(() => {
-        frame = frame >= h.labels.length ? 1 : frame + 1;
+    const stop = () => clearTimeout(raf);
+    const animate = (now = performance.now()) => {
+      stop();
+      const races = h.labels.length;
+      if (!playing || races < 2) return;
+      if (!lastTick) lastTick = now;
+      elapsed += now - lastTick;
+      lastTick = now;
+      const span = (races - 1) * SEGMENT_MS;
+      const t = Math.min(elapsed, span);
+      const seg = t / SEGMENT_MS;
+      const index = Math.floor(seg);
+      const frac = seg - index;
+      frame = Math.min(races, 1 + index + (frac > 0 ? ease(frac) : 0));
+      drawChart();
+      if (t >= span) {
+        playing = false;
+        frame = races;
         drawChart();
-        if (frame >= h.labels.length) {
-          playing = false;
-          clearInterval(timer);
-          $("#play") && ($("#play")!.textContent = "Reproducir");
-        }
-      }, STEP_MS);
+        const play = $("#play");
+        if (play) play.textContent = "Reproducir";
+        return;
+      }
+      raf = window.setTimeout(() => animate(), 16);
     };
 
     const show = (n: number) => {
@@ -99,21 +115,30 @@ async function main() {
       $("#dots")!.innerHTML = list.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
       $<HTMLButtonElement>("#prev")!.disabled = i === 0;
       $<HTMLButtonElement>("#next")!.disabled = i === list.length - 1;
-      clearInterval(timer);
+      stop();
       if ($("#race-chart")) {
-        frame = h.labels.length ? 1 : 0;
-        playing = h.labels.length > 1;
+        const races = h.labels.length;
+        elapsed = 0;
+        lastTick = 0;
+        frame = races ? 1 : 0;
+        playing = races > 1 && !reduceMotion;
+        if (reduceMotion && races) frame = races;
         drawChart();
         const play = $<HTMLButtonElement>("#play")!;
-        play.hidden = h.labels.length < 2;
+        play.hidden = races < 2;
         play.textContent = playing ? "Pausar" : "Reproducir";
         play.addEventListener("click", () => {
+          if (frame >= races) {
+            elapsed = 0;
+            frame = 1;
+          }
           playing = !playing;
-          if (playing && frame >= h.labels.length) frame = 0;
+          lastTick = 0;
           play.textContent = playing ? "Pausar" : "Reproducir";
-          animate();
+          if (playing) animate();
+          else stop();
         });
-        animate();
+        if (playing) animate();
       }
     };
     $("#prev")!.addEventListener("click", () => show(i - 1));
