@@ -478,18 +478,27 @@ body.page-gala { background: #07080B; overflow: hidden; }
 .final-podium .h2 { min-height: 230px; order: 1; }
 .final-podium .h3 { min-height: 180px; order: 3; }
 
-/* Nombres de campeones y de participantes en el podio */
+/* Nombres de personas: campeones, galería, gala y fichas */
 .champion .n,
 .podium3 .n,
 .final-podium .n,
-.gala .winner-name {
+.gala .winner-name,
+.person h3,
+.profile-hero h1,
+.gala .rest span:first-of-type {
   font-family: var(--font-script);
   font-weight: 400;
   font-synthesis: none;
   text-transform: none;
   letter-spacing: 0;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 .champion .n { font-size: clamp(52px, 8vw, 68px); }
+.person h3 { font-size: 34px; }
+.person.mini h3 { font-size: 28px; }
+.profile-hero h1 { padding-top: 0.12em; }
+.gala .rest span:first-of-type,
+.gala .script-name { font-size: 28px; }
+.gala .script-name { font-family: var(--font-script); font-weight: 400; font-synthesis: none; text-transform: none; letter-spacing: 0; line-height: 1.2; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

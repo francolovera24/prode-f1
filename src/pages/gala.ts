@@ -36,7 +36,7 @@ function slides(d: SeasonData): string[] {
       ? `<div class="slide"><div class="kicker">Del 4° al ${t.length}°</div><h2>Fuera del podio</h2><div class="rest">${t
           .slice(3)
           .map((r) => `<div><b>${r.position}</b><span>${esc(name(r.user_id))}</span><span style="flex:0">${r.total_points}</span></div>`)
-          .join("")}</div><p class="phrase">Último de la parrilla: ${esc(name(t[t.length - 1].user_id))}</p></div>`
+          .join("")}</div><p class="phrase">Último de la parrilla: <span class="script-name">${esc(name(t[t.length - 1].user_id))}</span></p></div>`
       : `<div class="slide"><div class="kicker">Fuera del podio</div><h2>Todos al podio</h2><p class="phrase">Este año no hubo nadie fuera de los tres primeros.</p></div>`,
     winner(2, "Tercer puesto"),
     winner(1, "Subcampeón"),
