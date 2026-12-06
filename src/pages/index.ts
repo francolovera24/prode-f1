@@ -1,9 +1,16 @@
 import { lineChart } from "../lib/chart";
 import { closeAt, confirmedIds, getSeason, loadSeason, personColour, seasonBadge, validRaces, type SeasonData } from "../lib/data";
-import { icon } from "../lib/icons";
+import { flagMark, placeFlag } from "../lib/identity";
 import { boot } from "../lib/layout";
-import { $, avatar, chip, countdown, empty, esc, fmtDateTime } from "../lib/ui";
-import { historySeries, syncPanel } from "../lib/widgets";
+import { $, avatar, chip, countdown, empty, esc, fmtDate, fmtDateTime } from "../lib/ui";
+import { historySeries } from "../lib/widgets";
+
+const HALL = [
+  { year: 2026, champion: "Ferra" },
+  { year: 2025, champion: "Piña" },
+  { year: 2024, champion: "Juampi" },
+  { year: 2023, champion: "Churri" },
+];
 
 const PODIUM = ["var(--gold)", "var(--silver)", "var(--bronze)"];
 
@@ -16,7 +23,7 @@ function nextRace(d: SeasonData): string {
 
 function podium(d: SeasonData): string {
   const top = d.prode.slice(0, 3);
-  if (!top.length) return empty("trophy", "Sin podio todavía", "La tabla arranca cuando se procese el primer Gran Premio.");
+  if (!top.length) return `<p class="muted">La tabla se arma con el primer Gran Premio.</p>`;
   return `<div class="podium-list">${top
     .map((r, i) => {
       const p = d.profiles.get(r.user_id);
@@ -25,17 +32,51 @@ function podium(d: SeasonData): string {
     .join("")}</div>`;
 }
 
+function rulesCard(d: SeasonData): string {
+  const r = d.rules;
+  return `<div class="home-scores">
+    <div><span class="eyebrow">Posición exacta</span><b>${r.position_exact}</b></div>
+    <div><span class="eyebrow">A una posición</span><b>${r.position_near}</b></div>
+    <div><span class="eyebrow">Victorias exactas</span><b>${r.wins_exact}</b></div>
+    <div><span class="eyebrow">A una victoria</span><b>${r.wins_near}</b></div>
+  </div>
+  <p class="muted" style="margin-top:12px">Un X2 por categoría duplica los puntos de esa fila.</p>`;
+}
+
+function f1Card(d: SeasonData): string {
+  const drivers = d.standings.filter((s) => s.kind === "driver").slice(0, 5);
+  if (drivers.length) {
+    return `<div class="peek">${drivers
+      .map((s) => {
+        const drv = d.drivers.find((x) => String(x.driver_number) === s.entry);
+        return `<div class="peek-row"><span class="pos">${s.position}</span>${flagMark(drv?.country_code, drv?.acronym)}<span class="grow"><b>${esc(drv?.full_name ?? s.entry)}</b></span><b>${s.points}</b></div>`;
+      })
+      .join("")}</div>`;
+  }
+  const upcoming = validRaces(d.races).filter((r) => r.status === "programada").slice(0, 4);
+  if (!upcoming.length) return `<p class="muted">El campeonato real aparece cuando se corre la primera carrera.</p>`;
+  return `<div class="peek">${upcoming
+    .map(
+      (r) => `<div class="peek-row">${placeFlag(r.country)}<span class="grow"><b>R${r.round ?? "—"} · ${esc(r.country ?? r.location)}</b><small>${esc(r.name)}</small></span><span class="dim">${fmtDate(r.date_start)}</span></div>`,
+    )
+    .join("")}</div>`;
+}
+
+function hallCard(): string {
+  return `<div class="hall">${HALL.map((c) => `<a href="historial.html"><span class="y">${c.year}</span><span class="n">${esc(c.champion)}</span></a>`).join("")}</div>`;
+}
+
 function people(d: SeasonData): string {
   const ids = confirmedIds(d);
-  if (!ids.length) return empty("users", "La grilla se está armando", "Cuando un administrador confirme una participación, la ficha aparece en esta galería.");
+  if (!ids.length) return `<p class="muted">Cuando un administrador confirme una participación, la ficha aparece en la galería.</p>`;
   const pos = new Map(d.prode.map((r) => [r.user_id, r]));
   const sorted = [...ids].sort((a, b) => (pos.get(a)?.position ?? 999) - (pos.get(b)?.position ?? 999));
-  return `<div class="people mini">${sorted
+  return `<div class="peek people-home">${sorted
     .slice(0, 8)
     .map((id, i) => {
       const p = d.profiles.get(id);
       const r = pos.get(id);
-      return `<a class="person mini" style="--c:${personColour(p, i)}" href="participante.html?user=${id}"><div class="bar"></div><div class="body">${avatar(p, 40, { square: true })}<div><h3>${esc(p?.display_name ?? "Participante")}</h3><span class="team">${r ? `P${r.position} · ${r.total_points} pts` : "Sin puntos todavía"}</span></div></div></a>`;
+      return `<a class="peek-row" style="--c:${personColour(p, i)}" href="participante.html?user=${id}">${avatar(p, 44)}<span class="grow"><b class="who-name">${esc(p?.display_name ?? "Participante")}</b><small>${r ? `P${r.position} · ${r.total_points} pts` : "Sin puntos todavía"}</small></span></a>`;
     })
     .join("")}</div>`;
 }
@@ -83,28 +124,26 @@ boot("index", async ({ me, main }) => {
       <div class="metric"><span class="eyebrow">Carreras disputadas</span><b>${played}</b></div>
     </div>
     <section class="block grid-2">
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Calendario</span><h2>Próximo Gran Premio</h2></div></div>${nextRace(d)}</div>
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Calendario</span><h2>Próximo Gran Premio</h2></div><a class="more" href="resultados.html">F1 Real →</a></div>${nextRace(d)}</div>
       <div class="panel"><div class="panel-head"><div><span class="eyebrow">Prode</span><h2>Podio actual</h2></div><a class="more" href="clasificacion.html">Tabla completa →</a></div>${podium(d)}</div>
     </section>
-    <section class="block panel">
+    ${
+      chart.labels.length
+        ? `<section class="block panel">
       <div class="panel-head"><div><span class="eyebrow">Fecha a fecha</span><h2>Evolución del prode</h2></div><a class="more" href="evolucion.html">Ver evolución →</a></div>
-      ${chart.labels.length ? lineChart({ ...chart, mode: "position" }) : empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")}
-    </section>
-    <section class="block panel">
-      <div class="panel-head"><div><span class="eyebrow">${confirmed} confirmados</span><h2>Participantes</h2></div><a class="more" href="protagonistas.html">Ver galería →</a></div>
-      ${people(d)}
+      ${lineChart({ ...chart, mode: "position" })}
+    </section>`
+        : ""
+    }
+    <section class="block grid-2">
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Cómo se juega</span><h2>Reglamento</h2></div><a class="more" href="reglamento.html">Ver reglas →</a></div>${rulesCard(d)}</div>
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Campeonato oficial</span><h2>F1 Real</h2></div><a class="more" href="resultados.html">Ver resultados →</a></div>${f1Card(d)}</div>
     </section>
     <section class="block grid-2">
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Datos oficiales</span><h2>Sincronización</h2></div></div>${syncPanel(d.sync)}</div>
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Atajos</span><h2>Accesos rápidos</h2></div></div>
-        <div class="quick">
-          <a href="mis-predicciones.html">Mis predicciones ${icon.flag}</a>
-          <a href="mi-perfil.html">Mi perfil ${icon.user}</a>
-          <a href="resultados.html">Resultados reales ${icon.table}</a>
-          <a class="gala" href="gala.html">Modo gala ${icon.trophy}</a>
-        </div>
-      </div>
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Ediciones anteriores</span><h2>Historial</h2></div><a class="more" href="historial.html">Salón completo →</a></div>${hallCard()}</div>
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">${confirmed} confirmados</span><h2>Protagonistas</h2></div><a class="more" href="protagonistas.html">Ver galería →</a></div>${people(d)}</div>
     </section>
+    <a class="gala-teaser" href="gala.html"><span><span class="eyebrow">Ceremonia</span><b>Modo gala</b><span class="muted">La carrera por el título, el podio y el campeón, en pantalla completa.</span></span><span class="more">Abrir →</span></a>
   </div>`;
   countdown($("#cd")!, closeAt(d));
 });

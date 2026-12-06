@@ -290,6 +290,27 @@ input[type=color] { width: 56px; height: 44px; padding: 4px; background: var(--c
 .quick a { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--card-2); border-radius: 12px; font-weight: 600; border: 1px solid transparent; }
 .quick a:hover { border-color: var(--race); }
 .quick a.gala { color: var(--gold); border-color: rgba(229,189,98,0.3); }
+.home-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.home-scores div { background: var(--card-2); border-radius: 12px; padding: 12px; }
+.home-scores b { display: block; margin-top: 6px; font: 800 28px/1 var(--font-display); color: var(--gold); }
+.peek { display: grid; gap: 8px; }
+.peek-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--card-2); border-radius: 12px; }
+.peek-row .grow { flex: 1; min-width: 0; }
+.peek-row .grow b, .peek-row .grow small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek-row .grow small, .peek-row .dim { color: var(--text-muted); font-size: 12px; }
+.peek-row .pos { width: 18px; font: 800 14px/1 var(--font-display); color: var(--text-dim); }
+.hall { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hall a { display: block; background: var(--card-2); border-radius: 12px; padding: 10px 8px 4px; border-top: 3px solid var(--gold); text-align: center; }
+.hall .y { font-size: 10px; letter-spacing: 0.16em; color: var(--text-dim); }
+.hall .n { display: block; font-family: var(--font-script); font-weight: 400; font-size: 34px; line-height: 1.15; text-transform: none; letter-spacing: 0; }
+.people-home { gap: 10px; }
+.people-home .peek-row { padding: 12px 14px; gap: 14px; border-left: 3px solid var(--c, var(--race)); }
+.people-home .who-name { display: block; overflow: visible; text-overflow: unset; white-space: normal; font-family: var(--font-script); font-weight: 400; font-size: 32px; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+.people-home .grow small { margin-top: 2px; }
+.gala-teaser { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; padding: 18px 20px; border-radius: 16px; text-decoration: none; border: 1px solid rgba(229,189,98,0.35); background: linear-gradient(90deg, rgba(229,189,98,0.14), transparent 60%), var(--card); }
+.gala-teaser span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gala-teaser b { font-family: var(--font-display); font-size: 26px; letter-spacing: 0.04em; text-transform: uppercase; }
+.gala-teaser .more { color: var(--gold); font-weight: 700; white-space: nowrap; }
 .quick a svg { width: 18px; height: 18px; color: var(--text-dim); }
 
 /* ================= Fichas de participantes ================= */
