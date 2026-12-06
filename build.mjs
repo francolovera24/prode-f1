@@ -37,9 +37,6 @@ const html = (file, title, bodyClass = "") => `<!DOCTYPE html>
 <meta name="theme-color" content="#0D0E12">
 <title>${title} · F1 PRODE</title>
 <link rel="icon" href="${FAVICON}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
@@ -53,7 +50,9 @@ const html = (file, title, bodyClass = "") => `<!DOCTYPE html>
 
 function copyStatic() {
   mkdirSync("dist/assets/css", { recursive: true });
+  mkdirSync("dist/assets/fonts", { recursive: true });
   cpSync("src/css", "dist/assets/css", { recursive: true });
+  cpSync("src/fonts", "dist/assets/fonts", { recursive: true });
   copyFileSync("config.js", "dist/assets/config.js");
   for (const [file, title, cls] of PAGES) writeFileSync(`dist/${file}.html`, html(file, title, cls));
 }

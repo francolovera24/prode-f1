@@ -1,3 +1,25 @@
+@font-face {
+  font-family: "Formula1";
+  src: url("../fonts/Formula1-Regular.ttf") format("truetype");
+  font-weight: 100 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../fonts/Formula1-Bold.ttf") format("truetype");
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Northwell";
+  src: url("../fonts/Northwell.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #0D0E12;
   --card: #191C23;
@@ -13,7 +35,8 @@
   --bronze: #C4845A;
   --green: #34D399;     /* estados OK / confirmado */
   --radius: 14px;
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --font-display: "Formula1", "Arial Narrow", sans-serif;
+  --font-body: "Formula1", system-ui, sans-serif;
+  --font-script: "Northwell", "Segoe Script", cursive;
   --shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 40px -24px rgba(0,0,0,0.8);
 }

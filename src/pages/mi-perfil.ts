@@ -66,7 +66,7 @@ boot(
       const x = draft();
       $("#av")!.innerHTML = avatar(x, 56);
       $("#preview")!.innerHTML = `<div class="person" style="--c:${esc(x.chart_color)}"><div class="bar"></div>${x.race_number != null ? `<span class="num">#${x.race_number}</span>` : ""}
-        <div class="body">${avatar(x, 84, { ring: x.chart_color })}<h3>${esc(x.display_name)}</h3><span class="team">${esc(x.favorite_team ?? "Sin escudería favorita")}</span>${x.tagline ? `<span class="muted" style="font-size:12px;font-style:italic">“${esc(x.tagline)}”</span>` : ""}</div>
+        <div class="body">${avatar(x, 84, { ring: x.chart_color })}<h3>${esc(x.display_name)}</h3><span class="team">${esc(x.favorite_team ?? "Sin escudería favorita")}</span>${x.tagline ? `<span class="muted" style="font-size:12px">“${esc(x.tagline)}”</span>` : ""}</div>
         <div class="foot"><span>Posición <b>—</b></span><span>Puntos <b>—</b></span></div></div>`;
     };
     form.addEventListener("input", preview);
