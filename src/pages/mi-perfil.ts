@@ -15,7 +15,7 @@ boot(
     const drivers = d?.drivers.map((x) => x.full_name) ?? [];
     let file: File | null = null;
 
-    main.innerHTML = `${pageHead("Tu ficha", "Mi perfil", "Así te ven los demás en la galería, la tabla y la gala.", `<a class="btn btn-sm" href="participante.html?user=${p.id}">Ver mi ficha pública</a>`)}
+    main.innerHTML = `${pageHead("Tu ficha", "Mi perfil", "Así te ven los demás en la galería, la tabla y la gala!", `<a class="btn btn-sm" href="participante.html?user=${p.id}">Ver mi ficha pública</a>`)}
       <div class="grid-2">
         <form class="panel" id="form" novalidate>
           <div class="form-grid">
