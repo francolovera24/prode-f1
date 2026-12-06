@@ -1,0 +1,19 @@
+{
+  "name": "prode-f1",
+  "version": "2.0.0",
+  "scripts": {
+    "typecheck": "tsc && tsc -p tsconfig.functions.json",
+    "build": "npm run typecheck && node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
