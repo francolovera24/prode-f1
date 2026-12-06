@@ -6,18 +6,19 @@ import { boot } from "../lib/layout";
 import { avatar, chip, empty, esc } from "../lib/ui";
 
 function predictionColumn(d: SeasonData, title: string, r: Ranking, kind: "driver" | "team"): string {
-  const real = new Map(d.standings.filter((s) => s.kind === kind).map((s) => [s.entry, s.position]));
+  const real = new Map(d.standings.filter((s) => s.kind === kind).map((s) => [s.entry, s]));
   return `<div><h3 style="font-size:20px;margin-bottom:10px">${title}</h3><div class="table-wrap"><table class="data"><thead><tr><th>Pos</th><th>${
     kind === "driver" ? "Piloto" : "Constructor"
-  }</th><th class="r">Vict.</th><th class="r">Real</th></tr></thead><tbody>${rankingRows(r)
+  }</th><th class="r">Vict. pred.</th><th class="r">Vict. real</th><th class="r">Puesto</th></tr></thead><tbody>${rankingRows(r)
     .map((row) => {
       const label = kind === "driver" ? driverLabel(d.drivers, row.ref) : { name: row.ref, colour: teamColour(d.teams, row.ref) };
       const drv = d.drivers.find((x) => String(x.driver_number) === row.ref);
       const mark = kind === "driver" ? flagMark(drv?.country_code, drv?.acronym) : crestMark(row.ref);
       const actual = real.get(row.ref);
+      const hit = actual != null && actual.wins > 0 && actual.wins === row.wins;
       return `<tr><td class="pos">${row.position}</td><td><span class="who">${mark}<span class="team-bar" style="background:${label.colour}"></span><b>${esc(label.name)}</b>${
         row.x2 ? ' <span class="x2-tag">X2</span>' : ""
-      }</span></td><td class="r">${row.wins}</td><td class="r">${actual ? `P${actual}` : "—"}</td></tr>`;
+      }</span></td><td class="r win-pred">${row.wins}</td><td class="r win-real${hit ? " hit" : ""}">${actual ? actual.wins : "—"}</td><td class="r">${actual ? `P${actual.position}` : "—"}</td></tr>`;
     })
     .join("")}</tbody></table></div></div>`;
 }
@@ -78,6 +79,10 @@ boot("participante", async ({ me, main }) => {
       <div class="metric"><span class="eyebrow">Fechas como líder</span><b>${leader}</b></div>
     </div>
     <section class="block panel">
+      <div class="panel-head"><div><span class="eyebrow">Temporada completa</span><h2>Predicciones</h2></div></div>
+      ${predictions}
+    </section>
+    <section class="block panel">
       <div class="panel-head"><div><span class="eyebrow">${esc(season.name)}</span><h2>Historial de fechas</h2></div></div>
       ${
         hist.length
@@ -86,9 +91,5 @@ boot("participante", async ({ me, main }) => {
               .join("")}</div>`
           : empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")
       }
-    </section>
-    <section class="block panel">
-      <div class="panel-head"><div><span class="eyebrow">Temporada completa</span><h2>Predicciones</h2></div></div>
-      ${predictions}
     </section>`;
 });
