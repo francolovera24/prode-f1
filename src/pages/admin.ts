@@ -275,8 +275,8 @@ boot("admin", async ({ me, main }) => {
               <button class="btn btn-sm btn-danger" data-rm="${e.user_id}" data-name="${esc(name(e.user_id))}">Remover</button></div>`)
             .join("")}</div>`
         : empty("users", "Sin participantes", "Cuando confirmes una participación, aparece acá."))}
-      ${drafting.length ? panel("Armando", `${drafting.length} ${drafting.length === 1 ? "borrador" : "borradores"}`, `<div class="list">${drafting
-        .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Todavía no envió la predicción${e.predictions_updated_at ? ` · último guardado ${fmtDateTime(e.predictions_updated_at)}` : ""}</small></div>${chip("Borrador")}</div>`)
+      ${drafting.length ? panel("Armando", `${drafting.length} ${drafting.length === 1 ? "borrador" : "borradores"}`, `<p class="muted" style="margin-bottom:12px">Si alguien dejó la predicción armada y no la envió, podés sacar ese borrador. No queda en el prode y, si vuelve, empieza de nuevo.</p><div class="list">${drafting
+        .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Sin enviar${e.predictions_updated_at ? ` · último movimiento ${fmtDateTime(e.predictions_updated_at)}` : ` · empezó ${fmtDateTime(e.created_at)}`}</small></div>${chip("Borrador")}<button class="btn btn-sm btn-danger" data-drop="${e.user_id}" data-name="${esc(name(e.user_id))}">Sacar</button></div>`)
         .join("")}</div>`) : ""}
       ${rejected.length ? panel("Historial", `${rejected.length} rechazadas`, `<div class="list">${rejected
         .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Rechazada ${fmtDateTime(e.reviewed_at)}${e.review_note ? ` · ${esc(e.review_note)}` : ""}</small></div>
@@ -298,6 +298,12 @@ boot("admin", async ({ me, main }) => {
         const reason = prompt(`¿Por qué removés a ${b.dataset.name}? (mínimo 5 caracteres; se borran su inscripción y sus predicciones)`);
         if (reason === null) return;
         act(b, "#part-msg", () => call("admin", "remove-participant", { season: y, user_id: b.dataset.rm, reason }), "Participante removido.");
+      }),
+    );
+    $$<HTMLButtonElement>("[data-drop]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (!confirm(`¿Sacar el borrador de ${b.dataset.name}? Se borra lo que tenía armado. Si vuelve a entrar, puede empezar de nuevo.`)) return;
+        act(b, "#part-msg", () => call("admin", "remove-participant", { season: y, user_id: b.dataset.drop, reason: "Borrador inactivo" }), "Borrador sacado.");
       }),
     );
   }
