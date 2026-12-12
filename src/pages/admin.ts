@@ -3,9 +3,10 @@ import { crestMark, flagMark } from "../lib/identity";
 import { boot } from "../lib/layout";
 import { call, must, sb } from "../lib/sb";
 import { $, $$, chip, empty, errorBox, esc, fmtDateTime, fromLocalInput, pageHead, setBusy, toLocalInput, toast } from "../lib/ui";
+import { hallAdmin } from "../lib/hall-admin";
 import { syncPanel } from "../lib/widgets";
 
-type Tab = "resumen" | "temporada" | "reglamento" | "participantes" | "grilla" | "carreras" | "sync";
+type Tab = "resumen" | "temporada" | "reglamento" | "participantes" | "grilla" | "carreras" | "sync" | "historial";
 const TABS: [Tab, string][] = [
   ["resumen", "Resumen"],
   ["temporada", "Temporada"],
@@ -14,6 +15,7 @@ const TABS: [Tab, string][] = [
   ["grilla", "Grilla"],
   ["carreras", "Carreras"],
   ["sync", "Sincronización"],
+  ["historial", "Historial"],
 ];
 const STATUS_LABEL: Record<string, string> = {
   pretemporada: "Pretemporada",
@@ -127,6 +129,10 @@ boot("admin", async ({ me, main }) => {
       }),
     );
     const el = $("#tab")!;
+    if (tab === "historial") {
+      void hallAdmin(el);
+      return;
+    }
     if (!d && tab !== "temporada") {
       el.innerHTML = `<div class="panel">${empty("calendar", "Todavía no hay temporada activa", "Creá una temporada en la pestaña Temporada y marcala como activa.")}</div>`;
       return;

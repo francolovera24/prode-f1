@@ -3,9 +3,10 @@ import { closeAt, confirmedIds, getSeason, loadSeason, personColour, seasonBadge
 import { flagMark, placeFlag } from "../lib/identity";
 import { boot } from "../lib/layout";
 import { $, avatar, chip, countdown, empty, esc, fmtDate, fmtDateTime } from "../lib/ui";
+import { loadChampions, type HallChampion } from "../lib/hall";
 import { historySeries } from "../lib/widgets";
 
-const HALL = [
+const HALL_FALLBACK = [
   { year: 2026, champion: "Ferra" },
   { year: 2025, champion: "Piña" },
   { year: 2024, champion: "Juampi" },
@@ -62,8 +63,9 @@ function f1Card(d: SeasonData): string {
     .join("")}</div>`;
 }
 
-function hallCard(): string {
-  return `<div class="hall">${HALL.map((c) => `<a href="historial.html"><span class="y">${c.year}</span><span class="n">${esc(c.champion)}</span></a>`).join("")}</div>`;
+function hallCard(champions: Pick<HallChampion, "year" | "champion">[]): string {
+  const list = (champions.length ? champions : HALL_FALLBACK).slice(0, 4);
+  return `<div class="hall">${list.map((c) => `<a href="historial.html"><span class="y">${c.year}</span><span class="n">${esc(c.champion)}</span></a>`).join("")}</div>`;
 }
 
 function people(d: SeasonData): string {
@@ -88,7 +90,7 @@ boot("index", async ({ me, main }) => {
     main.innerHTML = empty("calendar", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, tus predicciones van a aparecer acá.");
     return;
   }
-  const d = await loadSeason(season);
+  const [d, champions] = await Promise.all([loadSeason(season), loadChampions()]);
   const badge = seasonBadge(d);
   const enrolled = d.enrollments.length;
   const confirmed = confirmedIds(d).length;
@@ -140,7 +142,7 @@ boot("index", async ({ me, main }) => {
       <div class="panel"><div class="panel-head"><div><span class="eyebrow">Campeonato oficial</span><h2>F1 Real</h2></div><a class="more" href="resultados.html">Ver resultados →</a></div>${f1Card(d)}</div>
     </section>
     <section class="block grid-2">
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Ediciones anteriores</span><h2>Historial</h2></div><a class="more" href="historial.html">Salón completo →</a></div>${hallCard()}</div>
+      <div class="panel"><div class="panel-head"><div><span class="eyebrow">Ediciones anteriores</span><h2>Historial</h2></div><a class="more" href="historial.html">Salón completo →</a></div>${hallCard(champions)}</div>
       <div class="panel"><div class="panel-head"><div><span class="eyebrow">${confirmed} confirmados</span><h2>Protagonistas</h2></div><a class="more" href="protagonistas.html">Ver galería →</a></div>${people(d)}</div>
     </section>
     <a class="gala-teaser" href="gala.html"><span><span class="eyebrow">Ceremonia</span><b>Modo gala</b><span class="muted">La carrera por el título, el podio y el campeón, en pantalla completa.</span></span><span class="more">Abrir →</span></a>

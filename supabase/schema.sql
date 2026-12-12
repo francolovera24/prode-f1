@@ -362,6 +362,44 @@ grant select on public.enrollments, public.audit_logs, public.standing_correctio
 grant update (display_name, avatar_url, favorite_team, favorite_driver, tagline, bio, chart_color, race_number)
   on public.profiles to authenticated;
 grant all on all tables in schema public to service_role;
+
+-- ============ Salón de la fama ============
+create table if not exists public.hall_champions (
+  year int primary key check (year between 1990 and 2100),
+  champion text not null check (char_length(trim(champion)) between 1 and 40),
+  photo_path text,
+  focus_x numeric not null default 50 check (focus_x between 0 and 100),
+  focus_y numeric not null default 50 check (focus_y between 0 and 100),
+  zoom numeric not null default 1 check (zoom between 1 and 3),
+  updated_at timestamptz not null default now()
+);
+alter table public.hall_champions enable row level security;
+drop policy if exists "lectura campeones" on public.hall_champions;
+create policy "lectura campeones" on public.hall_champions for select to anon, authenticated using (true);
+drop policy if exists "admin crea campeones" on public.hall_champions;
+create policy "admin crea campeones" on public.hall_champions for insert to authenticated with check (public.is_admin());
+drop policy if exists "admin edita campeones" on public.hall_champions;
+create policy "admin edita campeones" on public.hall_champions for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "admin borra campeones" on public.hall_champions;
+create policy "admin borra campeones" on public.hall_champions for delete to authenticated using (public.is_admin());
+grant select on public.hall_champions to anon, authenticated;
+grant insert, update, delete on public.hall_champions to authenticated;
+grant all on public.hall_champions to service_role;
+insert into public.hall_champions (year, champion) values
+  (2026, 'Ferra'), (2025, 'Piña'), (2024, 'Juampi'), (2023, 'Churri')
+on conflict (year) do nothing;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('champions', 'champions', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "champions lectura" on storage.objects;
+create policy "champions lectura" on storage.objects for select to anon, authenticated using (bucket_id = 'champions');
+drop policy if exists "champions subir" on storage.objects;
+create policy "champions subir" on storage.objects for insert to authenticated with check (bucket_id = 'champions' and public.is_admin());
+drop policy if exists "champions cambiar" on storage.objects;
+create policy "champions cambiar" on storage.objects for update to authenticated using (bucket_id = 'champions' and public.is_admin());
+drop policy if exists "champions borrar" on storage.objects;
+create policy "champions borrar" on storage.objects for delete to authenticated using (bucket_id = 'champions' and public.is_admin());
 grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int)
   to anon, authenticated, service_role;
 
