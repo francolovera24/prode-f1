@@ -14,6 +14,10 @@ export interface ChartOptions {
   mode: "position" | "points";
   /** Fechas visibles. Un decimal dibuja el tramo hacia la fecha siguiente. */
   upto?: number;
+  /** En puntos, el eje pasa por cero y acepta valores negativos. */
+  signed?: boolean;
+  /** Muestra una etiqueta del eje cada N fechas. La última siempre entra. */
+  labelStep?: number;
 }
 
 const W = 960;
@@ -36,14 +40,32 @@ export function lineChart(o: ChartOptions): string {
   const all = o.series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const maxPos = Math.max(2, ...all, o.series.length);
   const maxPts = niceMax(Math.max(0, ...all));
-  const y = o.mode === "position" ? (v: number) => M.t + ((v - 1) * ih) / (maxPos - 1) : (v: number) => M.t + ih - (v * ih) / maxPts;
+  const signed = o.signed === true && o.mode === "points";
+  const minS = signed ? Math.min(0, ...all, 0) : 0;
+  const maxS = signed ? Math.max(0, ...all, 0) : 0;
+  const span = Math.max(maxS - minS, 1);
+  const y =
+    o.mode === "position"
+      ? (v: number) => M.t + ((v - 1) * ih) / (maxPos - 1)
+      : signed
+        ? (v: number) => M.t + ih - ((v - minS) * ih) / span
+        : (v: number) => M.t + ih - (v * ih) / maxPts;
 
-  const ticks = o.mode === "position" ? Array.from({ length: maxPos }, (_, i) => i + 1).filter((v, _, a) => a.length <= 12 || v === 1 || v % Math.ceil(a.length / 10) === 0) : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * maxPts));
+  const ticks =
+    o.mode === "position"
+      ? Array.from({ length: maxPos }, (_, i) => i + 1).filter((v, _, a) => a.length <= 12 || v === 1 || v % Math.ceil(a.length / 10) === 0)
+      : signed
+        ? [...new Set([minS, minS / 2, 0, maxS / 2, maxS].map((v) => Math.round(v)))].sort((a, b) => a - b)
+        : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * maxPts));
   const grid = ticks
-    .map((t) => `<line class="grid-line" x1="${M.l}" x2="${W - M.r}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-label" x="${M.l - 10}" y="${y(t) + 3.5}" text-anchor="end">${o.mode === "position" ? `${t}º` : t}</text>`)
+    .map((t) => `<line class="grid-line${signed && t === 0 ? " zero" : ""}" x1="${M.l}" x2="${W - M.r}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-label" x="${M.l - 10}" y="${y(t) + 3.5}" text-anchor="end">${o.mode === "position" ? `${t}º` : t}</text>`)
     .join("");
+  const step = Math.max(1, o.labelStep ?? 1);
   const xl = o.labels
-    .map((l, i) => `<text class="axis-label x-label" x="${x(i)}" y="${H - M.b + 20}" text-anchor="middle">${esc(l)}${o.titles?.[i] ? `<title>${esc(o.titles[i])}</title>` : ""}</text>`)
+    .map((l, i) => {
+      if (i % step !== 0 && i !== n - 1) return "";
+      return `<text class="axis-label x-label" x="${x(i)}" y="${H - M.b + 20}" text-anchor="middle">${esc(l)}${o.titles?.[i] ? `<title>${esc(o.titles[i])}</title>` : ""}</text>`;
+    })
     .join("");
 
   const shown = Math.min(Math.max(upto, 0), n);
@@ -83,5 +105,6 @@ export function lineChart(o: ChartOptions): string {
     })
     .join("");
 
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.mode === "position" ? "Evolución de posiciones" : "Evolución de puntos"}">${grid}${xl}${lines}</svg>`;
+  const label = signed ? "Diferencia de puntos" : o.mode === "position" ? "Evolución de posiciones" : "Evolución de puntos";
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${grid}${xl}${lines}</svg>`;
 }

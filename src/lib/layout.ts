@@ -4,12 +4,13 @@ import { configured, must, sb } from "./sb";
 import { $, avatar, errorBox, esc } from "./ui";
 
 export type NavKey =
-  | "index" | "clasificacion" | "evolucion" | "resultados" | "protagonistas" | "reglamento" | "historial"
+  | "index" | "clasificacion" | "cara-a-cara" | "evolucion" | "resultados" | "protagonistas" | "reglamento" | "historial"
   | "mis-predicciones" | "mi-perfil" | "admin" | "participante";
 
 const DESKTOP: [NavKey, string][] = [
   ["index", "Inicio"],
   ["clasificacion", "Clasificación"],
+  ["cara-a-cara", "Cara a cara"],
   ["evolucion", "Evolución"],
   ["resultados", "F1 Real"],
   ["protagonistas", "Protagonistas"],
@@ -19,6 +20,7 @@ const DESKTOP: [NavKey, string][] = [
 const MOBILE: [NavKey, string, keyof typeof icon][] = [
   ["index", "Inicio", "home"],
   ["clasificacion", "Tabla", "table"],
+  ["cara-a-cara", "Cara", "users"],
   ["evolucion", "Evolución", "chart"],
   ["mis-predicciones", "Prode", "flag"],
   ["mi-perfil", "Perfil", "user"],

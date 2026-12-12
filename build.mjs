@@ -7,6 +7,7 @@ import { copyFileSync, cpSync, mkdirSync, rmSync, watch, writeFileSync } from "n
 const PAGES = [
   ["index", "Inicio"],
   ["clasificacion", "Clasificación"],
+  ["cara-a-cara", "Cara a cara"],
   ["evolucion", "Evolución"],
   ["resultados", "F1 Real"],
   ["protagonistas", "Protagonistas"],
