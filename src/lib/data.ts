@@ -12,6 +12,7 @@ export interface Profile {
   chart_color: string;
   race_number: number | null;
   role: "admin" | "user";
+  theme: "dark" | "light" | "auto";
 }
 
 export type SeasonStatus = "pretemporada" | "inscripciones" | "cerrada" | "en_curso" | "finalizada";
@@ -128,7 +129,7 @@ export interface SeasonData {
   profiles: Map<string, Profile>;
 }
 
-export const PROFILE_FIELDS = "id, display_name, avatar_url, favorite_team, favorite_driver, tagline, bio, chart_color, race_number, role";
+export const PROFILE_FIELDS = "id, display_name, avatar_url, favorite_team, favorite_driver, tagline, bio, chart_color, race_number, role, theme";
 
 /** Temporada pedida con ?temporada=AAAA o, si no, la activa */
 export async function getSeason(): Promise<Season | null> {

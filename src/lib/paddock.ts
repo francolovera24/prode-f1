@@ -456,7 +456,6 @@ export function mostDivisive(rows: EntityConsensus[]): EntityConsensus | null {
 
 /** Color del mapa: del fondo de la página al dorado, según el porcentaje. */
 export function heatColor(pctValue: number): string {
-  const t = Math.max(0, Math.min(1, pctValue / 100));
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  return `rgb(${mix(20, 229)}, ${mix(22, 189)}, ${mix(28, 98)})`;
+  const t = Math.max(0, Math.min(100, pctValue));
+  return `color-mix(in srgb, var(--gold) ${Math.round(t)}%, var(--heat-base))`;
 }

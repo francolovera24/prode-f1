@@ -1,6 +1,7 @@
 import { PROFILE_FIELDS, type Profile } from "./data";
 import { icon } from "./icons";
 import { configured, must, sb } from "./sb";
+import { chooseTheme, syncTheme, type ThemeChoice } from "./theme";
 import { $, avatar, errorBox, esc } from "./ui";
 
 export type NavKey =
@@ -15,16 +16,17 @@ const DESKTOP: [NavKey, string][] = [
   ["evolucion", "Evolución"],
   ["noticias", "News"],
   ["resultados", "F1 Real"],
-  ["protagonistas", "Protagonistas"],
-  ["reglamento", "Reglamento"],
-  ["historial", "Historial"],
+];
+const GROUP_NAV: [string, string, NavKey | ""][] = [
+  ["protagonistas.html", "Protagonistas", "protagonistas"],
+  ["historial.html", "Historial", "historial"],
+  ["reglamento.html", "Reglamento", "reglamento"],
+  ["gala.html", "Modo gala", ""],
 ];
 const MOBILE: [NavKey, string, keyof typeof icon][] = [
   ["index", "Inicio", "home"],
   ["clasificacion", "Tabla", "table"],
   ["cara-a-cara", "Cara", "users"],
-  ["paddock", "Paddock", "paddock"],
-  ["evolucion", "Evolución", "chart"],
   ["mis-predicciones", "Prode", "flag"],
   ["mi-perfil", "Perfil", "user"],
 ];
@@ -41,10 +43,24 @@ export async function currentProfile(): Promise<Profile | null> {
   return must(await sb.from("profiles").select(PROFILE_FIELDS).eq("id", user.id).maybeSingle()) as Profile | null;
 }
 
+const THEMES: [ThemeChoice, string][] = [
+  ["dark", "Modo oscuro"],
+  ["light", "Modo claro"],
+  ["auto", "Modo automático"],
+];
+
+const themeChoices = () =>
+  THEMES.map(([id, label]) => `<button type="button" role="menuitemradio" data-theme-choice="${id}" aria-checked="false">${label}</button>`).join("");
+
+const themeButton = () =>
+  `<div class="theme-wrap"><button type="button" class="theme-btn" id="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Apariencia"><span class="moon">${icon.moon}</span><span class="sun">${icon.sun}</span></button><div class="theme-menu" id="theme-menu" role="menu"><p>Apariencia</p>${themeChoices()}</div></div>`;
+
 export const brand = () => `<a class="brand" href="index.html" aria-label="F1 PRODE, inicio"><span class="brand-mark">F1</span><span class="brand-word">PRODE</span></a>`;
 
 function header(active: NavKey, me: Profile | null): string {
   const nav = DESKTOP.map(([k, l]) => `<a href="${k}.html" ${k === active ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+  const inGroup = GROUP_NAV.some(([, , key]) => key !== "" && key === active);
+  const group = `<div class="nav-more"><button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="menu" aria-expanded="false" ${inGroup ? 'aria-current="page"' : ""}>Más</button><div class="nav-more-menu" id="nav-more-menu" role="menu"><p>El grupo</p>${GROUP_NAV.map(([href, label, key]) => `<a href="${href}" role="menuitem" ${key === active ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div></div>`;
   const user = me
     ? `<button class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false">${avatar(me, 30)}<span>${esc(me.display_name)}</span></button>
        <div class="user-menu" id="user-menu" role="menu">
@@ -56,19 +72,46 @@ function header(active: NavKey, me: Profile | null): string {
          <hr><button id="logout" role="menuitem">Salir</button>
        </div>`
     : `<a class="btn btn-primary btn-sm" href="login.html?next=${encodeURIComponent(location.pathname.split("/").pop() + location.search)}">Ingresar</a>`;
-  return `<header class="site-header"><div class="container inner">${brand()}<nav class="nav-desktop" aria-label="Principal">${nav}</nav><div class="user-area">${user}</div></div></header>`;
+  return `<header class="site-header"><div class="container inner">${brand()}<nav class="nav-desktop" aria-label="Principal">${nav}${group}</nav><div class="user-area">${themeButton()}${user}</div></div></header>`;
 }
 
 const footer = () =>
   `<footer class="site-footer"><div class="container inner"><span><b>F1 PRODE</b> · Competición de predicciones</span><a href="noticias.html">F1 PRODE NEWS</a><span>Datos oficiales: OpenF1</span></div></footer>`;
 
+const IN_MORE = new Set<NavKey>(["paddock", "evolucion", "noticias", "resultados", "protagonistas", "reglamento", "historial", "admin"]);
+
 const mobileNav = (active: NavKey) =>
   `<nav class="mobile-nav" aria-label="Navegación">${MOBILE.map(
     ([k, l, i]) => `<a href="${k}.html" ${k === active ? 'aria-current="page"' : ""}>${icon[i]}<span>${l}</span></a>`,
-  ).join("")}</nav>`;
+  ).join("")}<button type="button" class="more-tab" id="more-tab" aria-haspopup="dialog" aria-expanded="false" ${IN_MORE.has(active) ? 'aria-current="page"' : ""}>${icon.more}<span>Más</span></button></nav>`;
+
+const moreGroup = (title: string, links: [string, string, NavKey | ""][], active: NavKey) =>
+  `<section class="more-group"><p>${title}</p><nav>${links.map(([href, label, key]) => `<a href="${href}" ${key === active ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav></section>`;
+
+const moreSheet = (active: NavKey, me: Profile | null) => {
+  const season: [string, string, NavKey | ""][] = [
+    ["paddock.html", "Paddock", "paddock"],
+    ["evolucion.html", "Evolución", "evolucion"],
+    ["noticias.html", "F1 PRODE NEWS", "noticias"],
+    ["resultados.html", "F1 Real", "resultados"],
+  ];
+  const group: [string, string, NavKey | ""][] = [
+    ["protagonistas.html", "Protagonistas", "protagonistas"],
+    ["historial.html", "Historial", "historial"],
+    ["reglamento.html", "Reglamento", "reglamento"],
+    ["gala.html", "Modo gala", ""],
+  ];
+  const admin = me?.role === "admin" ? moreGroup("Panel", [["admin.html", "Administración", "admin"]], active) : "";
+  return `<div class="more-sheet" id="more-sheet" hidden><div class="more-panel" role="dialog" aria-modal="true" aria-labelledby="more-title"><header><h2 id="more-title">Más</h2><button type="button" class="btn btn-sm" id="more-close">Cerrar</button></header>${moreGroup("Durante la temporada", season, active)}${moreGroup("El grupo", group, active)}${admin}</div></div>`;
+};
 
 export function loginUrl(): string {
   return `login.html?next=${encodeURIComponent((location.pathname.split("/").pop() || "index.html") + location.search)}`;
+}
+
+function closeNavMore() {
+  $("#nav-more-menu")?.classList.remove("open");
+  $<HTMLButtonElement>("#nav-more-btn")?.setAttribute("aria-expanded", "false");
 }
 
 function wireHeader() {
@@ -79,6 +122,9 @@ function wireHeader() {
     const open = !menu?.classList.contains("open");
     menu?.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
+    $("#theme-menu")?.classList.remove("open");
+    $<HTMLButtonElement>("#theme-btn")?.setAttribute("aria-expanded", "false");
+    closeNavMore();
   });
   document.addEventListener("click", () => menu?.classList.remove("open"));
   document.addEventListener("keydown", (e) => e.key === "Escape" && menu?.classList.remove("open"));
@@ -86,6 +132,80 @@ function wireHeader() {
     await sb.auth.signOut();
     location.href = "index.html";
   });
+}
+
+function wireTheme(me: Profile | null) {
+  const mark = () => {
+    const choice = document.documentElement.dataset.theme;
+    document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]").forEach((btn) => {
+      btn.setAttribute("aria-checked", String(btn.dataset.themeChoice === choice));
+    });
+  };
+  mark();
+  const menu = $("#theme-menu");
+  const btn = $<HTMLButtonElement>("#theme-btn");
+  const sheet = $("#more-sheet");
+  const more = $<HTMLButtonElement>("#more-tab");
+  const closeSheet = () => {
+    sheet?.setAttribute("hidden", "");
+    more?.setAttribute("aria-expanded", "false");
+  };
+  btn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = !menu?.classList.contains("open");
+    menu?.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    $("#user-menu")?.classList.remove("open");
+    closeNavMore();
+  });
+  menu?.addEventListener("click", (e) => e.stopPropagation());
+  document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]").forEach((choice) => {
+    choice.addEventListener("click", () => {
+      const next = choice.dataset.themeChoice;
+      if (next !== "dark" && next !== "light" && next !== "auto") return;
+      void chooseTheme(next, me);
+      mark();
+      menu?.classList.remove("open");
+      btn?.setAttribute("aria-expanded", "false");
+    });
+  });
+  more?.addEventListener("click", () => {
+    sheet?.removeAttribute("hidden");
+    more.setAttribute("aria-expanded", "true");
+  });
+  $("#more-close")?.addEventListener("click", closeSheet);
+  sheet?.addEventListener("click", (e) => {
+    if (e.target === sheet) closeSheet();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    menu?.classList.remove("open");
+    btn?.setAttribute("aria-expanded", "false");
+    closeNavMore();
+    closeSheet();
+  });
+  document.addEventListener("click", () => {
+    menu?.classList.remove("open");
+    btn?.setAttribute("aria-expanded", "false");
+    closeNavMore();
+  });
+}
+
+function wireNavMore() {
+  const btn = $<HTMLButtonElement>("#nav-more-btn");
+  const menu = $("#nav-more-menu");
+  if (!btn || !menu) return;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = !menu.classList.contains("open");
+    menu.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    $("#user-menu")?.classList.remove("open");
+    $<HTMLButtonElement>("#user-btn")?.setAttribute("aria-expanded", "false");
+    $("#theme-menu")?.classList.remove("open");
+    $<HTMLButtonElement>("#theme-btn")?.setAttribute("aria-expanded", "false");
+  });
+  menu.addEventListener("click", (e) => e.stopPropagation());
 }
 
 function showFatal(e: unknown) {
@@ -115,9 +235,12 @@ export async function boot(
     location.replace(loginUrl());
     return;
   }
+  syncTheme(me);
   const width = opts.width === "narrow" ? "narrow" : opts.width === "read" ? "read" : "";
-  app.innerHTML = `${header(active, me)}<main class="page" id="main"><div class="container ${width}"><div class="loading">Cargando</div></div></main>${footer()}${mobileNav(active)}`;
+  app.innerHTML = `${header(active, me)}<main class="page" id="main"><div class="container ${width}"><div class="loading">Cargando</div></div></main>${footer()}${mobileNav(active)}${moreSheet(active, me)}`;
   wireHeader();
+  wireTheme(me);
+  wireNavMore();
   sb.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") location.reload();
   });

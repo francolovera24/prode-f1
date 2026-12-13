@@ -105,7 +105,7 @@ boot(
           <button role="tab" data-tab="drivers" aria-selected="true">Pilotos</button>
           <button role="tab" data-tab="teams" aria-selected="false">Constructores</button>
         </div>
-        ${editable ? `<p class="muted" style="margin:-4px 0 12px;font-size:13px">Ordená con las flechas${matchMedia("(min-width: 760px)").matches ? " o arrastrando" : ""}, cargá las victorias con − / + y tocá X2 en tu apuesta fuerte. Se guarda solo.</p>` : ""}
+        ${editable ? `<p class="muted" style="margin:-4px 0 12px;font-size:13px">Arrastrá el agarre para ordenar, escribí las victorias o usá − / +, y tocá X2 en tu apuesta fuerte. Se guarda solo.</p>` : ""}
         <div class="board" id="board"></div>
       </section>
       <section class="block panel" id="validation"></section>`;
@@ -193,24 +193,28 @@ boot(
           const mark = tab === "drivers" ? flagMark(drv?.country_code, drv?.acronym) : crestMark(row.ref);
           const sub = tab === "drivers" ? `#${row.ref} · ${label.team ?? "Sin equipo"}` : `${d.drivers.filter((x) => x.team_name === row.ref).map((x) => x.acronym).join(" · ") || "Sin pilotos"}`;
           const id = esc(row.ref);
+          const winsField = readonlyWins
+            ? `<output>${row.wins}</output>`
+            : `<input class="wins-input" draggable="false" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="3" value="${row.wins}" data-id="${id}" aria-label="Victorias de ${esc(label.name)}">`;
           const ctl = editable
             ? `<span class="stepper-label">Vict.</span>
               <span class="stepper ${readonlyWins ? "readonly" : ""}" ${readonlyWins ? 'title="Se calcula con las victorias de sus pilotos"' : ""}>
                 ${readonlyWins ? "" : `<button data-act="minus" data-id="${id}" aria-label="Restar una victoria a ${esc(label.name)}" ${row.wins <= 0 ? "disabled" : ""}>−</button>`}
-                <output>${row.wins}</output>
+                ${winsField}
                 ${readonlyWins ? "" : `<button data-act="plus" data-id="${id}" aria-label="Sumar una victoria a ${esc(label.name)}" ${row.wins >= ctx.raceCount ? "disabled" : ""}>+</button>`}
               </span>
               <button class="x2-btn" data-act="x2" data-id="${id}" aria-pressed="${row.x2}" aria-label="X2 en ${esc(label.name)}">X2</button>`
             : `<span class="stepper-label">Vict.</span><span class="stepper readonly"><output>${row.wins}</output></span>${row.x2 ? '<span class="x2-tag">X2</span>' : ""}`;
           const moves = editable
-            ? `<button class="icon-btn" data-act="up" data-id="${id}" aria-label="Subir a ${esc(label.name)}" ${i === 0 ? "disabled" : ""}>${icon.up}</button>
-               <button class="icon-btn" data-act="down" data-id="${id}" aria-label="Bajar a ${esc(label.name)}" ${i === r.order.length - 1 ? "disabled" : ""}>${icon.down}</button>
-               <span class="handle" aria-hidden="true">${icon.grip}</span>`
+            ? `<span class="moves"><button class="icon-btn" data-act="up" data-id="${id}" aria-label="Subir a ${esc(label.name)}" ${i === 0 ? "disabled" : ""}>${icon.up}</button>
+               <button class="icon-btn" data-act="down" data-id="${id}" aria-label="Bajar a ${esc(label.name)}" ${i === r.order.length - 1 ? "disabled" : ""}>${icon.down}</button></span>`
             : "";
-          return `<div class="board-row" data-id="${id}" ${editable ? 'draggable="true"' : ""}>
-            <span class="pos">${row.position}</span><span class="mark">${mark}</span><span class="team-bar" style="background:${label.colour}"></span>
-            <span class="name"><b>${esc(label.name)}</b><small>${esc(sub)}</small></span>
-            <span class="ctl">${ctl}</span><span class="moves">${moves}</span></div>`;
+          const grip = editable ? `<span class="handle" aria-hidden="true">${icon.grip}</span>` : "";
+          const actions = editable ? `<div class="board-actions"><span class="ctl">${ctl}</span>${moves}</div>` : `<span class="ctl">${ctl}</span>`;
+          return `<div class="board-row${editable ? " editable" : ""}" data-id="${id}" ${editable ? 'draggable="true"' : ""}>
+            <span class="who-line"><span class="pos">${row.position}</span><span class="mark">${mark}</span><span class="team-bar" style="background:${label.colour}"></span>
+            <span class="name"><b>${esc(label.name)}</b><small>${esc(sub)}</small></span></span>
+            ${grip}${actions}</div>`;
         })
         .join("");
     };
@@ -253,6 +257,25 @@ boot(
       changed();
     };
 
+    const commitWins = (input: HTMLInputElement) => {
+      if (!editable || (tab === "teams" && teamWinsLocked)) return;
+      const id = input.dataset.id;
+      if (!id || !(id in pred[tab].wins)) return;
+      const n = Math.min(ctx.raceCount, Math.max(0, Math.floor(Number(input.value.replace(/\D/g, "")) || 0)));
+      input.value = String(n);
+      if ((pred[tab].wins[id] ?? 0) === n) return;
+      pred[tab].wins[id] = n;
+      version++;
+      saveError = null;
+      syncTeamWins();
+      schedule();
+      window.setTimeout(() => {
+        renderProgress();
+        renderValidation();
+        renderSaveState();
+      }, 0);
+    };
+
     $("#board")!.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]");
       if (!btn || !editable) return;
@@ -273,8 +296,111 @@ boot(
 
     let dragId: string | null = null;
     const board = $("#board")!;
+    board.addEventListener("input", (e) => {
+      const input = (e.target as HTMLElement).closest<HTMLInputElement>("input.wins-input");
+      if (!input) return;
+      const clean = input.value.replace(/\D/g, "").slice(0, 3);
+      if (input.value !== clean) input.value = clean;
+    });
+    board.addEventListener("change", (e) => {
+      const input = (e.target as HTMLElement).closest<HTMLInputElement>("input.wins-input");
+      if (input) commitWins(input);
+    });
+    board.addEventListener("keydown", (e) => {
+      const input = (e.target as HTMLElement).closest<HTMLInputElement>("input.wins-input");
+      if (!input || e.key !== "Enter") return;
+      e.preventDefault();
+      input.blur();
+    });
+
+    type PointerDrag = { id: string; pointerId: number; from: number; y: number };
+    let pointerDrag: PointerDrag | null = null;
+    let scrollDir = 0;
+    let scrollRaf = 0;
+
+    const rowIndex = (id: string) => [...board.querySelectorAll<HTMLElement>(".board-row")].findIndex((row) => row.dataset.id === id);
+    const paintPositions = () => {
+      board.querySelectorAll<HTMLElement>(".board-row").forEach((row, i) => {
+        const pos = row.querySelector(".pos");
+        if (pos) pos.textContent = String(i + 1);
+      });
+    };
+    const placeRow = (clientY: number) => {
+      const dragging = board.querySelector<HTMLElement>(".board-row.dragging");
+      if (!dragging) return;
+      const rows = [...board.querySelectorAll<HTMLElement>(".board-row")].filter((row) => row !== dragging);
+      if (!rows.length) return;
+      const before = rows.find((row) => {
+        const box = row.getBoundingClientRect();
+        return clientY < box.top + box.height / 2;
+      });
+      if (before) before.before(dragging);
+      else rows[rows.length - 1].after(dragging);
+      paintPositions();
+      const handle = dragging.querySelector<HTMLElement>(".handle");
+      if (handle && pointerDrag && !handle.hasPointerCapture(pointerDrag.pointerId)) handle.setPointerCapture(pointerDrag.pointerId);
+    };
+    const tickScroll = () => {
+      if (!pointerDrag) return;
+      if (scrollDir) {
+        window.scrollBy(0, scrollDir);
+        placeRow(pointerDrag.y);
+      }
+      scrollRaf = requestAnimationFrame(tickScroll);
+    };
+    const endPointer = (commit: boolean) => {
+      if (!pointerDrag) return;
+      const { id, from } = pointerDrag;
+      pointerDrag = null;
+      scrollDir = 0;
+      cancelAnimationFrame(scrollRaf);
+      document.body.classList.remove("is-reordering");
+      const to = rowIndex(id);
+      if (!commit || to < 0 || to === from) {
+        renderBoard();
+        return;
+      }
+      move(id, to);
+    };
+
+    board.addEventListener("pointerdown", (e) => {
+      if (!editable || e.button !== 0 || pointerDrag) return;
+      const handle = (e.target as HTMLElement).closest<HTMLElement>(".handle");
+      const row = handle?.closest<HTMLElement>(".board-row");
+      const id = row?.dataset.id;
+      if (!handle || !row || !id) return;
+      e.preventDefault();
+      pointerDrag = { id, pointerId: e.pointerId, from: pred[tab].order.indexOf(id), y: e.clientY };
+      row.classList.add("dragging");
+      document.body.classList.add("is-reordering");
+      handle.setPointerCapture(e.pointerId);
+      scrollRaf = requestAnimationFrame(tickScroll);
+    });
+    board.addEventListener("pointermove", (e) => {
+      if (!pointerDrag || e.pointerId !== pointerDrag.pointerId) return;
+      pointerDrag.y = e.clientY;
+      const edge = 88;
+      if (e.clientY < edge) scrollDir = -14;
+      else if (e.clientY > window.innerHeight - 120) scrollDir = 14;
+      else scrollDir = 0;
+      placeRow(e.clientY);
+    });
+    board.addEventListener("pointerup", (e) => {
+      if (!pointerDrag || e.pointerId !== pointerDrag.pointerId) return;
+      endPointer(true);
+    });
+    board.addEventListener("pointercancel", (e) => {
+      if (!pointerDrag || e.pointerId !== pointerDrag.pointerId) return;
+      endPointer(false);
+    });
+
     board.addEventListener("dragstart", (e) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>(".board-row");
+      const origin = e.target as HTMLElement;
+      if (origin.closest(".handle, input, button")) {
+        e.preventDefault();
+        return;
+      }
+      const row = origin.closest<HTMLElement>(".board-row");
       if (!row) return;
       dragId = row.dataset.id!;
       row.classList.add("dragging");
@@ -295,6 +421,7 @@ boot(
     });
     board.addEventListener("dragend", () => {
       dragId = null;
+      if (pointerDrag) return;
       $$(".board-row").forEach((x) => x.classList.remove("dragging", "drop-target"));
     });
 

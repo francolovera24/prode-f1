@@ -25,7 +25,7 @@ boot("evolucion", async ({ main }) => {
   main.innerHTML = `${pageHead("Fecha a fecha", "Evolución", SUBTITLE)}
     <div class="panel">
       <div class="panel-head">
-        <div class="tabs" role="tablist" style="margin:0">
+        <div class="tabs" role="tablist">
           <button role="tab" data-mode="position" aria-selected="true">Posiciones</button>
           <button role="tab" data-mode="points" aria-selected="false">Puntos</button>
         </div>

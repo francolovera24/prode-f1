@@ -268,7 +268,7 @@ boot("paddock", async ({ main }) => {
     const body = rows.map((r) => `<tr><th class="pad-sticky">${entityMark(r.ref, tab)}</th>${r.cells.map((c) => {
       const key = `${tab}|${r.ref}|${c.position}`;
       const mine = person && c.userIds.includes(person);
-      const ink = c.pct >= 55 ? "#1a1204" : "rgba(255,255,255,.82)";
+      const ink = c.pct >= 55 ? "#1a1204" : "var(--text)";
       const label = c.userIds.length ? String(Math.round(c.pct)) : "";
       return `<td><button type="button" class="pad-cell ${mine ? "mine" : ""}" data-heat="${esc(key)}" aria-pressed="${key === heat}" aria-label="${esc(entityName(r.ref, tab))} en la P${c.position}, ${c.userIds.length} de ${board.n}" style="background:${heatColor(c.pct)};color:${ink}">${label}</button></td>`;
     }).join("")}</tr>`).join("");

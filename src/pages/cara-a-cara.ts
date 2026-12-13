@@ -421,7 +421,7 @@ function draw(
       labelStep,
       mode: "points",
       signed: true,
-      series: [{ id: "diff", name: `${nameOf(aId)} − ${nameOf(bId)}`, color: "#E5BD62", values }],
+      series: [{ id: "diff", name: `${nameOf(aId)} − ${nameOf(bId)}`, color: "var(--gold-ink)", values }],
     });
   }
   const key = mode === "position" ? "position" : "total_points";

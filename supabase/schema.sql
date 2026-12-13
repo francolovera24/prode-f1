@@ -17,8 +17,11 @@ alter table public.profiles add column if not exists bio text;
 alter table public.profiles add column if not exists chart_color text not null default '#F12C38';
 alter table public.profiles add column if not exists race_number int;
 alter table public.profiles add column if not exists role text not null default 'user';
+alter table public.profiles add column if not exists theme text not null default 'dark';
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'user'));
+alter table public.profiles drop constraint if exists profiles_theme_check;
+alter table public.profiles add constraint profiles_theme_check check (theme in ('dark', 'light', 'auto'));
 alter table public.profiles drop constraint if exists profiles_fields_check;
 alter table public.profiles add constraint profiles_fields_check check (
   (tagline is null or char_length(tagline) <= 140)
@@ -359,7 +362,7 @@ grant select on public.profiles, public.seasons, public.rule_configs, public.rac
   public.results, public.standings, public.prode_standings, public.standing_history, public.sync_state,
   public.season_predictions to anon, authenticated;
 grant select on public.enrollments, public.audit_logs, public.standing_corrections to authenticated;
-grant update (display_name, avatar_url, favorite_team, favorite_driver, tagline, bio, chart_color, race_number)
+grant update (display_name, avatar_url, favorite_team, favorite_driver, tagline, bio, chart_color, race_number, theme)
   on public.profiles to authenticated;
 grant all on all tables in schema public to service_role;
 

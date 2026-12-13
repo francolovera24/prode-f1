@@ -38,6 +38,21 @@ const html = (file, title, bodyClass = "") => `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0D0E12">
+<script>
+(function () {
+  var t = "dark";
+  try {
+    var s = localStorage.getItem("f1prode-theme");
+    if (s === "light" || s === "dark" || s === "auto") t = s;
+  } catch (e) {}
+  var light = window.matchMedia("(prefers-color-scheme: light)").matches;
+  var r = t === "auto" ? (light ? "light" : "dark") : t;
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.resolved = r;
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", r === "light" ? "#F4F5F7" : "#0D0E12");
+})();
+</script>
 <title>${title} · F1 PRODE</title>
 <link rel="icon" href="${FAVICON}">
 <link rel="stylesheet" href="assets/css/tokens.css">
