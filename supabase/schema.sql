@@ -400,7 +400,20 @@ drop policy if exists "champions cambiar" on storage.objects;
 create policy "champions cambiar" on storage.objects for update to authenticated using (bucket_id = 'champions' and public.is_admin());
 drop policy if exists "champions borrar" on storage.objects;
 create policy "champions borrar" on storage.objects for delete to authenticated using (bucket_id = 'champions' and public.is_admin());
-grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int)
+-- Consenso del Paddock: solo inscripciones confirmadas, y solo cuando la temporada ya cerró.
+-- Mientras está abierta devuelve cero filas, también para un admin, para que el grupo no se copie.
+create or replace function public.paddock_board(p_season int)
+returns table (user_id uuid, drivers jsonb, teams jsonb)
+language sql stable security definer set search_path = public as $$
+  select sp.user_id, sp.drivers, sp.teams
+  from public.season_predictions sp
+  join public.enrollments e on e.user_id = sp.user_id and e.season = sp.season
+  where sp.season = p_season
+    and e.status = 'confirmada'
+    and not public.season_open(p_season)
+$$;
+
+grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int), public.paddock_board(int)
   to anon, authenticated, service_role;
 
 -- ============ Fotos de perfil (Storage) ============
@@ -433,3 +446,33 @@ values (2027, 'Temporada 2027', 'inscripciones', true)
 on conflict (year) do nothing;
 insert into public.rule_configs (season) values (2027) on conflict do nothing;
 insert into public.sync_state (season) values (2027) on conflict do nothing;
+
+-- ============ Diario ============
+create table if not exists public.news_desk (
+  season int primary key references public.seasons(year) on delete cascade,
+  tone text not null default 'equilibrado' check (tone in ('tradicional', 'equilibrado', 'dramatico', 'brainrot')),
+  variant int not null default 0 check (variant between 0 and 999),
+  phrases jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.news_edits (
+  season int not null references public.seasons(year) on delete cascade,
+  story_id text not null check (char_length(story_id) between 1 and 80),
+  headline text not null check (char_length(headline) between 1 and 140),
+  body text not null check (char_length(body) between 1 and 1200),
+  primary key (season, story_id)
+);
+alter table public.news_desk enable row level security;
+alter table public.news_edits enable row level security;
+drop policy if exists "leer redaccion" on public.news_desk;
+create policy "leer redaccion" on public.news_desk for select to anon, authenticated using (true);
+drop policy if exists "admin escribe redaccion" on public.news_desk;
+create policy "admin escribe redaccion" on public.news_desk for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "leer notas editadas" on public.news_edits;
+create policy "leer notas editadas" on public.news_edits for select to anon, authenticated using (true);
+drop policy if exists "admin edita notas" on public.news_edits;
+create policy "admin edita notas" on public.news_edits for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.news_desk, public.news_edits from public, anon, authenticated;
+grant select on public.news_desk, public.news_edits to anon, authenticated;
+grant insert, update, delete on public.news_desk, public.news_edits to authenticated;
+grant all on public.news_desk, public.news_edits to service_role;

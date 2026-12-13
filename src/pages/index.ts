@@ -132,7 +132,7 @@ boot("index", async ({ me, main }) => {
     ${
       chart.labels.length
         ? `<section class="block panel">
-      <div class="panel-head"><div><span class="eyebrow">Fecha a fecha</span><h2>Evolución del prode</h2></div><a class="more" href="evolucion.html">Ver evolución →</a></div>
+      <div class="panel-head"><div><span class="eyebrow">Fecha a fecha</span><h2>Evolución del prode</h2></div><a class="more" href="noticias.html">Diario →</a><a class="more" href="evolucion.html">Ver evolución →</a></div>
       ${lineChart({ ...chart, mode: "position" })}
     </section>`
         : ""

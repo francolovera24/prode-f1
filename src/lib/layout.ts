@@ -4,14 +4,16 @@ import { configured, must, sb } from "./sb";
 import { $, avatar, errorBox, esc } from "./ui";
 
 export type NavKey =
-  | "index" | "clasificacion" | "cara-a-cara" | "evolucion" | "resultados" | "protagonistas" | "reglamento" | "historial"
+  | "index" | "clasificacion" | "cara-a-cara" | "paddock" | "evolucion" | "noticias" | "resultados" | "protagonistas" | "reglamento" | "historial"
   | "mis-predicciones" | "mi-perfil" | "admin" | "participante";
 
 const DESKTOP: [NavKey, string][] = [
   ["index", "Inicio"],
   ["clasificacion", "Clasificación"],
   ["cara-a-cara", "Cara a cara"],
+  ["paddock", "Paddock"],
   ["evolucion", "Evolución"],
+  ["noticias", "News"],
   ["resultados", "F1 Real"],
   ["protagonistas", "Protagonistas"],
   ["reglamento", "Reglamento"],
@@ -21,6 +23,7 @@ const MOBILE: [NavKey, string, keyof typeof icon][] = [
   ["index", "Inicio", "home"],
   ["clasificacion", "Tabla", "table"],
   ["cara-a-cara", "Cara", "users"],
+  ["paddock", "Paddock", "paddock"],
   ["evolucion", "Evolución", "chart"],
   ["mis-predicciones", "Prode", "flag"],
   ["mi-perfil", "Perfil", "user"],
@@ -57,7 +60,7 @@ function header(active: NavKey, me: Profile | null): string {
 }
 
 const footer = () =>
-  `<footer class="site-footer"><div class="container inner"><span><b>F1 PRODE</b> · Competición de predicciones</span><span>Datos oficiales: OpenF1</span></div></footer>`;
+  `<footer class="site-footer"><div class="container inner"><span><b>F1 PRODE</b> · Competición de predicciones</span><a href="noticias.html">F1 PRODE NEWS</a><span>Datos oficiales: OpenF1</span></div></footer>`;
 
 const mobileNav = (active: NavKey) =>
   `<nav class="mobile-nav" aria-label="Navegación">${MOBILE.map(

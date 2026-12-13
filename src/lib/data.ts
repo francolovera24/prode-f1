@@ -174,6 +174,11 @@ export async function loadPredictions(year: number, userId?: string): Promise<(P
   return must(await q) as (Prediction & { user_id: string; updated_at: string })[];
 }
 
+/** Predicciones confirmadas del Paddock. La función no devuelve filas mientras la temporada está abierta. */
+export async function loadPaddock(year: number): Promise<{ user_id: string; drivers: Prediction["drivers"]; teams: Prediction["teams"] }[]> {
+  return must(await sb.rpc("paddock_board", { p_season: year })) as { user_id: string; drivers: Prediction["drivers"]; teams: Prediction["teams"] }[];
+}
+
 // ---------- Reglas de la temporada (mismo criterio que season_open en la base) ----------
 
 export const validRaces = (races: Race[]) => races.filter((r) => r.status !== "cancelada");
