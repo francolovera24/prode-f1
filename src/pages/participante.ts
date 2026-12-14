@@ -1,9 +1,10 @@
 import { rankingRows, type Ranking } from "../../supabase/functions/_shared/scoring.ts";
-import { driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, teamColour, type SeasonData } from "../lib/data";
+import { driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type SeasonData } from "../lib/data";
 import { crestMark, flagMark } from "../lib/identity";
+import { identHtml, isDefending, palmaresHtml } from "../lib/marks";
 import { icon } from "../lib/icons";
 import { boot } from "../lib/layout";
-import { avatar, chip, empty, esc } from "../lib/ui";
+import { avatar, chip, empty, esc, sealedBanner } from "../lib/ui";
 
 function predictionColumn(d: SeasonData, title: string, r: Ranking, kind: "driver" | "team"): string {
   const real = new Map(d.standings.filter((s) => s.kind === kind).map((s) => [s.entry, s]));
@@ -30,7 +31,7 @@ boot("participante", async ({ me, main }) => {
     main.innerHTML = empty("calendar", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, tus predicciones van a aparecer acá.");
     return;
   }
-  const d = await loadSeason(season);
+  const d = sealPublic(await loadSeason(season));
   const p = d.profiles.get(userId);
   if (!p) {
     main.innerHTML = empty("user", "Participante no encontrado", "El enlace no corresponde a ningún participante del prode.");
@@ -39,6 +40,7 @@ boot("participante", async ({ me, main }) => {
   const idx = d.prode.findIndex((r) => r.user_id === userId);
   const row = d.prode[idx];
   const colour = personColour(p, Math.max(idx, 0));
+  const defending = isDefending(userId);
   const hist = d.history.filter((h) => h.user_id === userId).sort((a, b) => b.round - a.round);
   const best = hist.length ? Math.min(...hist.map((h) => h.position)) : null;
   const leader = hist.filter((h) => h.position === 1).length;
@@ -56,28 +58,30 @@ boot("participante", async ({ me, main }) => {
   }
 
   main.innerHTML = `
-    <section class="profile-hero" style="--c:${colour}">
+    ${d.sealed ? sealedBanner(d.sealedLabels) : ""}
+    <section class="profile-hero${defending ? " is-defending" : ""}" style="--c:${colour}">
       <div class="band speed-lines" style="background-color:${colour}22"></div>
       <div class="content">
         ${avatar(p, 112, { ring: colour })}
         <div style="flex:1;min-width:200px">
-          ${p.race_number != null ? `<span class="gold-text" style="font:italic 800 26px/1 var(--font-display)">#${p.race_number}</span>` : ""}
-          <h1>${esc(p.display_name)}</h1>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${row ? chip(`P${row.position} · ${row.total_points} pts`, "chip-gold") : chip("Sin puntos todavía")}</div>
+          ${p.race_number != null ? `<span style="font:italic 800 26px/1 var(--font-display);color:${colour}">#${p.race_number}</span>` : ""}
+          <h1>${identHtml(p)}</h1>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${d.sealed ? chip("Puntos ocultos") : row ? chip(`P${row.position} · ${row.total_points} pts`) : chip("Sin puntos todavía")}</div>
         </div>
       </div>
       <div style="padding:0 20px 22px">
-        <p class="muted">${esc(p.favorite_team ?? "Sin escudería favorita")} · ${esc(p.favorite_driver ?? "Sin piloto favorito")}</p>
+        <p class="identity-line">${crestMark(p.favorite_team)}<span class="swatch" style="background:${colour}"></span><span>${esc(p.favorite_team ?? "Sin escudería favorita")}</span><span class="dim">·</span><span>${esc(p.favorite_driver ?? "Sin piloto favorito")}</span></p>
         ${p.tagline ? `<p class="quote">“${esc(p.tagline)}”</p>` : ""}
         ${p.bio ? `<p style="margin-top:12px;white-space:pre-line">${esc(p.bio)}</p>` : ""}
       </div>
     </section>
     <div class="stats">
-      <div class="metric"><span class="eyebrow">Puntos pilotos</span><b>${row?.driver_points ?? 0}</b></div>
-      <div class="metric"><span class="eyebrow">Puntos constructores</span><b>${row?.team_points ?? 0}</b></div>
-      <div class="metric"><span class="eyebrow">Mejor posición</span><b>${best ? `P${best}` : "—"}</b></div>
-      <div class="metric"><span class="eyebrow">Fechas como líder</span><b>${leader}</b></div>
+      <div class="metric"><span class="eyebrow">Puntos pilotos</span><b>${d.sealed ? "Oculto" : row?.driver_points ?? 0}</b></div>
+      <div class="metric"><span class="eyebrow">Puntos constructores</span><b>${d.sealed ? "Oculto" : row?.team_points ?? 0}</b></div>
+      <div class="metric"><span class="eyebrow">Mejor posición</span><b>${d.sealed ? "Oculto" : best ? `P${best}` : "—"}</b></div>
+      <div class="metric"><span class="eyebrow">Fechas como líder</span><b>${d.sealed ? "Oculto" : leader}</b></div>
     </div>
+    ${palmaresHtml(userId)}
     <section class="block panel">
       <div class="panel-head"><div><span class="eyebrow">Temporada completa</span><h2>Predicciones</h2></div></div>
       ${predictions}
@@ -89,7 +93,7 @@ boot("participante", async ({ me, main }) => {
           ? `<div class="list">${hist
               .map((h) => `<div class="list-row"><div class="grow"><b>R${h.round} · ${esc(h.race_name ?? "Gran Premio")}</b></div><span class="chip">P${h.position}</span><b>${h.total_points} pts</b></div>`)
               .join("")}</div>`
-          : empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")
+          : empty("chart", d.sealed ? "Puntos ocultos" : "Todavía no hay fechas procesadas", d.sealed ? "El historial vuelve cuando el administrador publique los puntos." : "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")
       }
     </section>`;
 });

@@ -1,4 +1,4 @@
-import type { Profile } from "./data";
+import { rememberProfile, type Profile } from "./data";
 import { sb } from "./sb";
 
 export type ThemeChoice = "dark" | "light" | "auto";
@@ -55,6 +55,7 @@ export async function chooseTheme(choice: ThemeChoice, me: Profile | null): Prom
   applyTheme(choice);
   if (!me) return;
   me.theme = choice;
+  rememberProfile(me);
   const { error } = await sb.from("profiles").update({ theme: choice }).eq("id", me.id);
   if (error) console.error(error);
 }

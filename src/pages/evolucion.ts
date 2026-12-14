@@ -1,7 +1,7 @@
 import { lineChart } from "../lib/chart";
-import { getSeason, loadSeason } from "../lib/data";
+import { getSeason, loadSeason, sealPublic } from "../lib/data";
 import { boot } from "../lib/layout";
-import { $, $$, empty, esc, pageHead } from "../lib/ui";
+import { $, $$, empty, esc, pageHead, sealedBanner } from "../lib/ui";
 import { historySeries } from "../lib/widgets";
 
 const SUBTITLE =
@@ -13,16 +13,18 @@ boot("evolucion", async ({ main }) => {
     main.innerHTML = pageHead("Fecha a fecha", "Evolución", SUBTITLE) + empty("calendar", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, tus predicciones van a aparecer acá.");
     return;
   }
-  const d = await loadSeason(season);
+  const d = sealPublic(await loadSeason(season));
+  const note = d.sealed ? sealedBanner(d.sealedLabels) : "";
   const h = historySeries(d);
   if (!h.labels.length) {
-    main.innerHTML = pageHead("Fecha a fecha", "Evolución", SUBTITLE) + `<div class="panel">${empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")}</div>`;
+    main.innerHTML = pageHead("Fecha a fecha", "Evolución", SUBTITLE) + note + `<div class="panel">${empty("chart", d.sealed ? "Puntos ocultos" : "Todavía no hay fechas procesadas", d.sealed ? "El gráfico vuelve cuando el administrador publique los puntos." : "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.")}</div>`;
     return;
   }
   let mode: "position" | "points" = "position";
-  const visible = new Set(h.series.slice(0, 5).map((s) => s.id));
+  const visible = new Set(h.series.map((s) => s.id));
 
   main.innerHTML = `${pageHead("Fecha a fecha", "Evolución", SUBTITLE)}
+    ${note}
     <div class="panel">
       <div class="panel-head">
         <div class="tabs" role="tablist">
@@ -33,13 +35,21 @@ boot("evolucion", async ({ main }) => {
       </div>
       <div id="chart"></div>
       <div class="series-chips">${h.series
-        .map((s) => `<button class="series-chip" data-id="${s.id}" style="--c:${s.color}" aria-pressed="${visible.has(s.id)}"><i></i>${esc(s.name)}</button>`)
+        .map((s) => {
+          const crown = s.labelColor === "var(--gold-ink)";
+          return `<button class="series-chip" data-id="${s.id}" style="--c:${s.color}" aria-pressed="true"><i></i><b class="who-name${crown ? " is-crown" : ""}"${crown ? "" : ` style="color:${esc(s.color)}"`}>${esc(s.name)}</b></button>`;
+        })
         .join("")}</div>
     </div>`;
 
   const render = () => {
     const source = mode === "position" ? h.series : h.points;
-    $("#chart")!.innerHTML = lineChart({ labels: h.labels, titles: h.titles, mode, series: source.filter((s) => visible.has(s.id)) });
+    $("#chart")!.innerHTML = lineChart({
+      labels: h.labels,
+      titles: h.titles,
+      mode,
+      series: source.filter((s) => visible.has(s.id)).map((s) => ({ ...s, suffix: "" })),
+    });
   };
   render();
 

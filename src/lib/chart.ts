@@ -5,6 +5,11 @@ export interface Series {
   name: string;
   color: string;
   values: (number | null)[];
+  /** Trazo distinto cuando dos personas comparten escudería. */
+  dash?: string;
+  /** Color del nombre. El campeón vigente usa dorado; la línea sigue en el color de la escudería. */
+  labelColor?: string;
+  suffix?: string;
 }
 
 export interface ChartOptions {
@@ -101,7 +106,10 @@ export function lineChart(o: ChartOptions): string {
       if (!head) return "";
       const dots = pts.length <= 30 ? pts.map(([px, py]) => `<circle class="dot" cx="${px}" cy="${py}" r="3.5" fill="${s.color}"/>`).join("") : "";
       const tip = frac > 0 ? `<circle class="dot" cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="4.5" fill="${s.color}"/>` : "";
-      return `<g><title>${esc(s.name)}</title><path class="series" d="${d}" stroke="${s.color}"/>${dots}${tip}<text class="end-label" x="${head[0] + 9}" y="${head[1] + 4}" fill="${s.color}">${esc(s.name.length > 14 ? s.name.slice(0, 13) + "…" : s.name)}</text></g>`;
+      const short = s.name.length > 14 ? `${s.name.slice(0, 13)}…` : s.name;
+      const ink = s.labelColor ?? s.color;
+      const dash = s.dash ? ` stroke-dasharray="${esc(s.dash)}"` : "";
+      return `<g><title>${esc(s.name)}${s.suffix ?? ""}</title><path class="series" d="${d}" stroke="${s.color}"${dash}/>${dots}${tip}<text class="end-label" x="${head[0] + 9}" y="${head[1] + 4}" fill="${esc(ink)}">${esc(short)}${s.suffix ?? ""}</text></g>`;
     })
     .join("");
 

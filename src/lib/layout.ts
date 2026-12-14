@@ -1,5 +1,6 @@
-import { PROFILE_FIELDS, type Profile } from "./data";
+import { cachedProfile, clearProfileCache, clearSeasonCache, PROFILE_FIELDS, rememberProfile, type Profile } from "./data";
 import { icon } from "./icons";
+import { accentOf, identHtml, readyIdentity, wireTrophies } from "./marks";
 import { configured, must, sb } from "./sb";
 import { chooseTheme, syncTheme, type ThemeChoice } from "./theme";
 import { $, avatar, errorBox, esc } from "./ui";
@@ -40,7 +41,17 @@ export async function currentProfile(): Promise<Profile | null> {
   const { data } = await sb.auth.getSession();
   const user = data.session?.user;
   if (!user) return null;
-  return must(await sb.from("profiles").select(PROFILE_FIELDS).eq("id", user.id).maybeSingle()) as Profile | null;
+  const pull = async () => {
+    const me = must(await sb.from("profiles").select(PROFILE_FIELDS).eq("id", user.id).maybeSingle()) as Profile | null;
+    if (me) rememberProfile(me);
+    return me;
+  };
+  const saved = cachedProfile(user.id);
+  if (saved) {
+    void pull();
+    return saved;
+  }
+  return pull();
 }
 
 const THEMES: [ThemeChoice, string][] = [
@@ -62,7 +73,7 @@ function header(active: NavKey, me: Profile | null): string {
   const inGroup = GROUP_NAV.some(([, , key]) => key !== "" && key === active);
   const group = `<div class="nav-more"><button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="menu" aria-expanded="false" ${inGroup ? 'aria-current="page"' : ""}>Más</button><div class="nav-more-menu" id="nav-more-menu" role="menu"><p>El grupo</p>${GROUP_NAV.map(([href, label, key]) => `<a href="${href}" role="menuitem" ${key === active ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div></div>`;
   const user = me
-    ? `<button class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false">${avatar(me, 30)}<span>${esc(me.display_name)}</span></button>
+    ? `<button class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false">${avatar(me, 30)}<span id="me-name">${esc(me.display_name)}</span></button>
        <div class="user-menu" id="user-menu" role="menu">
          <a href="mis-predicciones.html" role="menuitem">Mis predicciones</a>
          <a href="mi-perfil.html" role="menuitem">Mi perfil</a>
@@ -129,6 +140,8 @@ function wireHeader() {
   document.addEventListener("click", () => menu?.classList.remove("open"));
   document.addEventListener("keydown", (e) => e.key === "Escape" && menu?.classList.remove("open"));
   $("#logout")?.addEventListener("click", async () => {
+    clearSeasonCache();
+    clearProfileCache();
     await sb.auth.signOut();
     location.href = "index.html";
   });
@@ -237,10 +250,11 @@ export async function boot(
   }
   syncTheme(me);
   const width = opts.width === "narrow" ? "narrow" : opts.width === "read" ? "read" : "";
-  app.innerHTML = `${header(active, me)}<main class="page" id="main"><div class="container ${width}"><div class="loading">Cargando</div></div></main>${footer()}${mobileNav(active)}${moreSheet(active, me)}`;
+  app.innerHTML = `${header(active, me)}<main class="page" id="main"><div class="container ${width}"></div></main>${footer()}${mobileNav(active)}${moreSheet(active, me)}`;
   wireHeader();
   wireTheme(me);
   wireNavMore();
+  wireTrophies();
   sb.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") location.reload();
   });
@@ -251,7 +265,17 @@ export async function boot(
     console.error(e);
     main.innerHTML = errorBox(e);
   }
+  paintMe(me);
   keepSeason();
+}
+
+function paintMe(me: Profile | null) {
+  const slot = $("#me-name");
+  if (!slot || !me || !readyIdentity()) return;
+  slot.innerHTML = identHtml(me);
+  const face = document.querySelector<HTMLElement>("#user-btn .avatar");
+  const accent = accentOf(me.id);
+  if (face && accent) face.style.setProperty("--ring", accent);
 }
 
 /** Si entraste con ?temporada=AAAA, los links del sitio siguen en esa temporada. */

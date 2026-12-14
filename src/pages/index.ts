@@ -1,8 +1,9 @@
 import { lineChart } from "../lib/chart";
-import { closeAt, confirmedIds, getSeason, loadSeason, personColour, seasonBadge, validRaces, type SeasonData } from "../lib/data";
+import { closeAt, confirmedIds, getSeason, loadSeason, personColour, sealPublic, seasonBadge, validRaces, type SeasonData } from "../lib/data";
+import { crownYear, identHtml } from "../lib/marks";
 import { flagMark, placeFlag } from "../lib/identity";
 import { boot } from "../lib/layout";
-import { $, avatar, chip, countdown, empty, esc, fmtDate, fmtDateTime } from "../lib/ui";
+import { $, avatar, chip, countdown, empty, esc, fmtDate, fmtDateTime, sealedBanner } from "../lib/ui";
 import { loadChampions, type HallChampion } from "../lib/hall";
 import { historySeries } from "../lib/widgets";
 
@@ -24,11 +25,12 @@ function nextRace(d: SeasonData): string {
 
 function podium(d: SeasonData): string {
   const top = d.prode.slice(0, 3);
-  if (!top.length) return `<p class="muted">La tabla se arma con el primer Gran Premio.</p>`;
+  if (!top.length) return `<p class="muted">${d.sealed ? "El podio está oculto." : "La tabla se arma con el primer Gran Premio."}</p>`;
   return `<div class="podium-list">${top
     .map((r, i) => {
       const p = d.profiles.get(r.user_id);
-      return `<a class="podium-row" style="--c:${PODIUM[i]}" href="participante.html?user=${r.user_id}"><span class="p">${r.position}</span>${avatar(p, 36)}<span class="name">${esc(p?.display_name ?? "Participante")}</span><span class="pts">${r.total_points}</span></a>`;
+      const colour = personColour(p, i);
+      return `<a class="podium-row" style="--c:${PODIUM[i]}" href="participante.html?user=${r.user_id}"><span class="p">${r.position}</span>${avatar(p, 36, { ring: colour })}<span class="name">${identHtml(p)}</span><span class="pts">${r.total_points}</span></a>`;
     })
     .join("")}</div>`;
 }
@@ -65,7 +67,7 @@ function f1Card(d: SeasonData): string {
 
 function hallCard(champions: Pick<HallChampion, "year" | "champion">[]): string {
   const list = (champions.length ? champions : HALL_FALLBACK).slice(0, 4);
-  return `<div class="hall">${list.map((c) => `<a href="historial.html"><span class="y">${c.year}</span><span class="n">${esc(c.champion)}</span></a>`).join("")}</div>`;
+  return `<div class="hall">${list.map((c) => `<a href="historial.html"><span class="y">${c.year}</span><span class="n${crownYear() === c.year ? " is-crown" : ""}">${esc(c.champion)}</span></a>`).join("")}</div>`;
 }
 
 function people(d: SeasonData): string {
@@ -78,7 +80,9 @@ function people(d: SeasonData): string {
     .map((id, i) => {
       const p = d.profiles.get(id);
       const r = pos.get(id);
-      return `<a class="peek-row" style="--c:${personColour(p, i)}" href="participante.html?user=${id}">${avatar(p, 44)}<span class="grow"><b class="who-name">${esc(p?.display_name ?? "Participante")}</b><small>${r ? `P${r.position} · ${r.total_points} pts` : "Sin puntos todavía"}</small></span></a>`;
+      const colour = personColour(p, i);
+      const line = d.sealed ? "Puntos ocultos" : r ? `P${r.position} · ${r.total_points} pts` : "Sin puntos todavía";
+      return `<a class="peek-row" style="--c:${colour}" href="participante.html?user=${id}">${avatar(p, 44, { ring: colour })}<span class="grow">${identHtml(p)}<small>${line}</small></span></a>`;
     })
     .join("")}</div>`;
 }
@@ -90,7 +94,8 @@ boot("index", async ({ me, main }) => {
     main.innerHTML = empty("calendar", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, tus predicciones van a aparecer acá.");
     return;
   }
-  const [d, champions] = await Promise.all([loadSeason(season), loadChampions()]);
+  const [loaded, champions] = await Promise.all([loadSeason(season), loadChampions()]);
+  const d = sealPublic(loaded);
   const badge = seasonBadge(d);
   const enrolled = d.enrollments.length;
   const confirmed = confirmedIds(d).length;
@@ -125,6 +130,7 @@ boot("index", async ({ me, main }) => {
       <div class="metric"><span class="eyebrow">Pendientes</span><b>${enrolled - confirmed}</b></div>
       <div class="metric"><span class="eyebrow">Carreras disputadas</span><b>${played}</b></div>
     </div>
+    ${d.sealed ? sealedBanner(d.sealedLabels) : ""}
     <section class="block grid-2">
       <div class="panel"><div class="panel-head"><div><span class="eyebrow">Calendario</span><h2>Próximo Gran Premio</h2></div><a class="more" href="resultados.html">F1 Real →</a></div>${nextRace(d)}</div>
       <div class="panel"><div class="panel-head"><div><span class="eyebrow">Prode</span><h2>Podio actual</h2></div><a class="more" href="clasificacion.html">Tabla completa →</a></div>${podium(d)}</div>

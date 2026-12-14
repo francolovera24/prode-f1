@@ -1,11 +1,12 @@
 import type { Series } from "../lib/chart";
 import { lineChart } from "../lib/chart";
-import { confirmedIds, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, teamColour, type HistoryRow, type SeasonData } from "../lib/data";
+import { confirmedIds, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type HistoryRow, type SeasonData } from "../lib/data";
 import { asRanking, compareCategory, type CategoryCompare, type ComparedRow, type ComparedSide } from "../lib/h2h";
 import { crestMark, flagMark } from "../lib/identity";
+import { chartLook, identHtml } from "../lib/marks";
 import { icon } from "../lib/icons";
 import { boot } from "../lib/layout";
-import { $, avatar, empty, esc, pageHead } from "../lib/ui";
+import { $, avatar, empty, esc, pageHead, sealedBanner } from "../lib/ui";
 
 type Tab = "driver" | "team";
 type ChartMode = "position" | "points" | "delta";
@@ -20,7 +21,7 @@ boot("cara-a-cara", async ({ me, main }) => {
     main.innerHTML = pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.") + empty("users", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, el cara a cara va a aparecer acá.");
     return;
   }
-  const d = await loadSeason(season);
+  const d = sealPublic(await loadSeason(season));
   const ids = orderIds(d);
   if (ids.length < 2) {
     main.innerHTML = pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.") + empty("users", "Hacen falta dos participantes", "Cuando haya dos inscripciones confirmadas, vas a poder enfrentarlos.");
@@ -46,7 +47,7 @@ boot("cara-a-cara", async ({ me, main }) => {
   const colour = (id: string) => safeColor(personColour(d.profiles.get(id), Math.max(0, d.prode.findIndex((r) => r.user_id === id))));
   const nameOf = (id: string) => d.profiles.get(id)?.display_name ?? "Participante";
 
-  main.innerHTML = `${pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.")}<div id="stage"></div>`;
+  main.innerHTML = `${pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.")}${d.sealed ? sealedBanner(d.sealedLabels) : ""}<div id="stage"></div>`;
   const stage = $("#stage")!;
 
   const paint = () => {
@@ -57,7 +58,7 @@ boot("cara-a-cara", async ({ me, main }) => {
     const teams = compareCategory(preds.get(aId)?.teams, preds.get(bId)?.teams, actuals(d, "team"), d.rules);
     stage.innerHTML = `<div class="h2h" style="--a:${ca};--b:${cb}">
       ${board(d, ids, aId, bId, colour)}
-      ${tableBlock(d, tab, locked, tab === "driver" ? drivers : teams, nameOf(aId), nameOf(bId), open)}
+      ${tableBlock(d, tab, locked, tab === "driver" ? drivers : teams, nameOf(aId), nameOf(bId), open, identHtml(d.profiles.get(aId)), identHtml(d.profiles.get(bId)))}
       ${summary(d, drivers, teams, nameOf(aId), nameOf(bId), locked)}
       ${evolution(d, aId, bId, ca, cb, rounds, round, mode, nameOf)}
     </div>`;
@@ -151,7 +152,7 @@ function options(d: SeasonData, ids: string[], selected: string, blocked: string
   return ids
     .map((id) => {
       const row = d.prode.find((r) => r.user_id === id);
-      const extra = row ? ` · P${row.position} · ${row.total_points} pts` : "";
+      const extra = d.sealed || !row ? "" : ` · P${row.position} · ${row.total_points} pts`;
       return `<option value="${esc(id)}" ${id === selected ? "selected" : ""} ${id === blocked ? "disabled" : ""}>${esc(d.profiles.get(id)?.display_name ?? "Participante")}${extra}</option>`;
     })
     .join("");
@@ -162,13 +163,14 @@ function sideCard(d: SeasonData, id: string, color: string): string {
   const row = d.prode.find((r) => r.user_id === id);
   return `<article class="h2h-side" style="--c:${color}">
     <a href="participante.html?user=${esc(id)}">${avatar(p, 96, { ring: color })}</a>
-    <a class="h2h-name" href="participante.html?user=${esc(id)}">${esc(p?.display_name ?? "Participante")}</a>
-    <p class="h2h-pos">${row ? `P${row.position}` : "Sin puntos"}</p>
-    <p class="h2h-pts">${row ? row.total_points : 0} pts</p>
+    <a class="h2h-name" href="participante.html?user=${esc(id)}">${identHtml(p)}</a>
+    <p class="h2h-pos">${d.sealed ? "Oculto" : row ? `P${row.position}` : "Sin puntos"}</p>
+    <p class="h2h-pts">${d.sealed ? "Oculto" : row ? `${row.total_points} pts` : "0 pts"}</p>
   </article>`;
 }
 
 function heroBar(d: SeasonData, aId: string, bId: string): string {
+  if (d.sealed) return `<div class="h2h-hero-bar"><div class="h2h-hero-scale"><span>Oculto</span><span>—</span><span>Oculto</span></div></div>`;
   const a = d.prode.find((r) => r.user_id === aId)?.total_points ?? 0;
   const b = d.prode.find((r) => r.user_id === bId)?.total_points ?? 0;
   return `<div class="h2h-hero-bar">${track(a, b)}<div class="h2h-hero-scale"><span>${a} pts</span><span>${fmtDiff(a - b)}</span><span>${b} pts</span></div></div>`;
@@ -180,7 +182,7 @@ function track(a: number, b: number): string {
   return `<div class="h2h-track" aria-hidden="true"><i class="a" style="width:${aw.toFixed(2)}%"></i><i class="b" style="width:${(100 - aw).toFixed(2)}%"></i></div>`;
 }
 
-function tableBlock(d: SeasonData, tab: Tab, locked: boolean, cmp: CategoryCompare, nameA: string, nameB: string, open: Set<string>): string {
+function tableBlock(d: SeasonData, tab: Tab, locked: boolean, cmp: CategoryCompare, nameA: string, nameB: string, open: Set<string>, markA = "", markB = ""): string {
   const tabs = `<div class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="driver" aria-selected="${tab === "driver"}">Pilotos</button>
     <button type="button" role="tab" data-tab="team" aria-selected="${tab === "team"}">Constructores</button>
@@ -200,14 +202,14 @@ function tableBlock(d: SeasonData, tab: Tab, locked: boolean, cmp: CategoryCompa
     <div class="table-wrap"><table class="data h2h-table"><colgroup><col class="h2h-col-name"><col span="8"><col><col class="h2h-col-act"></colgroup><thead>
       <tr>
         <th rowspan="2">${noun}</th>
-        <th colspan="2" class="c h2h-ah">${esc(clip(nameA))}</th>
+        <th colspan="2" class="c h2h-ah">${markA || esc(clip(nameA))}</th>
         <th colspan="2" class="c">Real</th>
-        <th colspan="2" class="c h2h-bh">${esc(clip(nameB))}</th>
+        <th colspan="2" class="c h2h-bh">${markB || esc(clip(nameB))}</th>
         <th colspan="2" class="c">Puntos</th>
         <th rowspan="2" class="r">Dif</th>
         <th rowspan="2"></th>
       </tr>
-      <tr><th class="h2h-as">Pos</th><th class="h2h-as">Vict</th><th>Pos</th><th>Vict</th><th class="h2h-bs">Pos</th><th class="h2h-bs">Vict</th><th class="h2h-ah">${esc(clip(nameA))}</th><th class="h2h-bh">${esc(clip(nameB))}</th></tr>
+      <tr><th class="h2h-as">Pos</th><th class="h2h-as">Vict</th><th>Pos</th><th>Vict</th><th class="h2h-bs">Pos</th><th class="h2h-bs">Vict</th><th class="h2h-ah">${markA || esc(clip(nameA))}</th><th class="h2h-bh">${markB || esc(clip(nameB))}</th></tr>
     </thead><tbody>${body}</tbody></table></div>
   </section>`;
 }
@@ -218,20 +220,20 @@ function mobileCard(d: SeasonData, tab: Tab, row: ComparedRow, nameA: string, na
   const key = `${tab}:${row.ref}`;
   const real = row.realPosition == null ? "Sin resultado real" : `Real P${row.realPosition} · ${row.realWins ?? 0} victorias`;
   return `<article class="h2h-rowcard${tie ? " tie" : ""}">
-    <div class="h2h-rowtop"><span class="who">${label.mark}<span class="team-bar" style="background:${label.colour}"></span><b>${esc(label.name)}</b></span><b class="h2h-rowdiff">${fmtDiff(row.diff)}</b></div>
+    <div class="h2h-rowtop"><span class="who">${label.mark}<span class="team-bar" style="background:${label.colour}"></span><b>${esc(label.name)}</b></span><b class="h2h-rowdiff">${d.sealed ? "Oculto" : fmtDiff(row.diff)}</b></div>
     <p class="dim">${real}</p>
-    ${mobileLine(nameA, row.a, row.diff > 0, "a")}
-    ${mobileLine(nameB, row.b, row.diff < 0, "b")}
+    ${mobileLine(nameA, row.a, row.diff > 0, "a", d.sealed === true)}
+    ${mobileLine(nameB, row.b, row.diff < 0, "b", d.sealed === true)}
     <button type="button" class="h2h-more" data-detail="${esc(key)}" aria-expanded="${opened}">${opened ? "Cerrar" : "Detalle"}</button>
-    <div class="h2h-split"${opened ? "" : " hidden"}>${breakdown(row.a, nameA)}${breakdown(row.b, nameB)}</div>
+    <div class="h2h-split"${opened ? "" : " hidden"}>${breakdown(row.a, nameA, d.sealed === true)}${breakdown(row.b, nameB, d.sealed === true)}</div>
   </article>`;
 }
 
-function mobileLine(name: string, side: ComparedSide, win: boolean, which: "a" | "b"): string {
+function mobileLine(name: string, side: ComparedSide, win: boolean, which: "a" | "b", sealed = false): string {
   const x2 = side.x2 ? ` <span class="x2-tag">X2</span>` : "";
   const pred = side.position == null ? "Sin predicción" : `P${side.position}${x2} · ${side.wins ?? 0} vict`;
-  const pts = side.score ? String(side.score.total) : "—";
-  return `<div class="h2h-rowline"><span class="${which}">${esc(name)}</span><span>${pred}</span><b class="${win ? "h2h-win" : ""}">${pts}</b></div>`;
+  const pts = sealed ? "Oculto" : side.score ? String(side.score.total) : "—";
+  return `<div class="h2h-rowline"><span class="${which}">${esc(name)}</span><span>${pred}</span><b class="${win && !sealed ? "h2h-win" : ""}">${pts}</b></div>`;
 }
 
 function clip(name: string): string {
@@ -250,12 +252,12 @@ function renderRow(d: SeasonData, tab: Tab, row: ComparedRow, nameA: string, nam
     <td class="r">${row.realPosition == null ? "—" : `P${row.realPosition}`}</td>
     <td class="r">${row.realWins == null ? "—" : row.realWins}</td>
     ${predCells(row.b)}
-    <td class="r h2h-pa${aWin ? " h2h-win" : ""}">${row.a.score ? row.a.score.total : "—"}</td>
-    <td class="r h2h-pb${bWin ? " h2h-win" : ""}">${row.b.score ? row.b.score.total : "—"}</td>
-    <td class="r">${fmtDiff(row.diff)}</td>
+    <td class="r h2h-pa${aWin && !d.sealed ? " h2h-win" : ""}">${d.sealed ? "Oculto" : row.a.score ? row.a.score.total : "—"}</td>
+    <td class="r h2h-pb${bWin && !d.sealed ? " h2h-win" : ""}">${d.sealed ? "Oculto" : row.b.score ? row.b.score.total : "—"}</td>
+    <td class="r">${d.sealed ? "—" : fmtDiff(row.diff)}</td>
     <td><button type="button" class="h2h-more" data-detail="${esc(key)}" aria-expanded="${opened}">${opened ? "Cerrar" : "Detalle"}</button></td>
   </tr>
-  <tr class="h2h-detail"${opened ? "" : " hidden"}><td colspan="11"><div class="h2h-split">${breakdown(row.a, nameA)}${breakdown(row.b, nameB)}</div></td></tr>`;
+  <tr class="h2h-detail"${opened ? "" : " hidden"}><td colspan="11"><div class="h2h-split">${breakdown(row.a, nameA, d.sealed === true)}${breakdown(row.b, nameB, d.sealed === true)}</div></td></tr>`;
 }
 
 function predCells(side: ComparedSide): string {
@@ -263,7 +265,8 @@ function predCells(side: ComparedSide): string {
   return `<td class="r">${side.position == null ? "—" : `P${side.position}`}${x2}</td><td class="r">${side.wins == null ? "—" : side.wins}</td>`;
 }
 
-function breakdown(side: ComparedSide, name: string): string {
+function breakdown(side: ComparedSide, name: string, sealed = false): string {
+  if (sealed) return `<div><span class="eyebrow">${esc(name)}</span><p>Los puntos de esta fila están ocultos con el cierre.</p></div>`;
   if (side.position == null) return `<div><span class="eyebrow">${esc(name)}</span><p>Sin predicción en esta fila.</p></div>`;
   if (!side.score) return `<div><span class="eyebrow">${esc(name)}</span><p>Todavía no puntúa: no hay resultado real.</p></div>`;
   const extra = side.score.total - side.score.base;
@@ -280,6 +283,7 @@ function entryLabel(d: SeasonData, tab: Tab, ref: string): { name: string; colou
 }
 
 function summary(d: SeasonData, drivers: CategoryCompare, teams: CategoryCompare, nameA: string, nameB: string, locked: boolean): string {
+  if (d.sealed) return `<section class="h2h-block"><div class="alert alert-gold">El puntaje del enfrentamiento está oculto junto con el resto de los puntos.</div></section>`;
   if (locked) return "";
   const aTotal = drivers.aPoints + teams.aPoints;
   const bTotal = drivers.bPoints + teams.bPoints;
@@ -344,7 +348,9 @@ function evolution(
   const shownRounds = round == null ? rounds : rounds.filter((r) => r <= round);
   const snapRound = round ?? rounds[rounds.length - 1];
   const snap = snapRound == null ? "" : snapshot(d, aId, bId, snapRound, names.get(snapRound) ?? null, nameOf);
-  const chart = shownRounds.length ? draw(d, aId, bId, ca, cb, shownRounds, names, mode, nameOf) : empty("chart", "Todavía no hay fechas guardadas", "El gráfico usa la foto real del prode que queda almacenada después de cada Gran Premio.");
+  const chart = shownRounds.length
+    ? draw(d, aId, bId, ca, cb, shownRounds, names, mode, nameOf)
+    : empty("chart", d.sealed ? "Puntos ocultos" : "Todavía no hay fechas guardadas", d.sealed ? "El gráfico vuelve cuando el administrador publique los puntos." : "El gráfico usa la foto real del prode que queda almacenada después de cada Gran Premio.");
   return `<section class="panel h2h-block">
     <div class="panel-head h2h-head">
       <div><span class="eyebrow">Fotos guardadas del prode</span><h2>Evolución del enfrentamiento</h2></div>
@@ -367,9 +373,9 @@ function snapshot(d: SeasonData, aId: string, bId: string, round: number, race: 
   return `<div class="h2h-snap">
     <p class="dim">R${round}${race ? ` · ${esc(race)}` : ""}</p>
     <div class="h2h-snap-grid">
-      ${snapSide(nameOf(aId), a)}
+      ${snapSide(identHtml(d.profiles.get(aId)), a)}
       <div class="h2h-snap-diff"><span class="eyebrow">Diferencia</span><b>${diff == null ? "—" : fmtDiff(diff)}</b></div>
-      ${snapSide(nameOf(bId), b)}
+      ${snapSide(identHtml(d.profiles.get(bId)), b)}
     </div>
     <div class="h2h-meters slim">
       ${pairMeter("Puntaje general", a.total ?? 0, b.total ?? 0)}
@@ -380,7 +386,7 @@ function snapshot(d: SeasonData, aId: string, bId: string, round: number, race: 
 }
 
 function snapSide(name: string, row: { position: number | null; total: number | null }): string {
-  return `<div class="h2h-snap-side"><span class="eyebrow">${esc(name)}</span><b>${row.position == null ? "—" : `P${row.position}`}</b><span>${shown(row.total)} pts</span></div>`;
+  return `<div class="h2h-snap-side"><span class="eyebrow">${name}</span><b>${row.position == null ? "—" : `P${row.position}`}</b><span>${shown(row.total)} pts</span></div>`;
 }
 
 function at(d: SeasonData, id: string, round: number): { position: number | null; total: number | null; drivers: number | null; teams: number | null } {
@@ -402,7 +408,8 @@ function draw(
 ): string {
   const series = (key: keyof Pick<HistoryRow, "position" | "total_points">, id: string, color: string): Series => {
     const by = new Map(d.history.filter((h) => h.user_id === id).map((h) => [h.round, h[key]]));
-    return { id, name: nameOf(id), color, values: rounds.map((r) => by.get(r) ?? null) };
+    const look = chartLook(id);
+    return { id, name: nameOf(id), color, dash: look.dash, labelColor: look.labelColor, suffix: look.suffix, values: rounds.map((r) => by.get(r) ?? null) };
   };
   const labels = rounds.map((r) => `R${r}`);
   const titles = rounds.map((r) => `Ronda ${r} · ${names.get(r) ?? ""}`);

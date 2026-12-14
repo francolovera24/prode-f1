@@ -1,7 +1,7 @@
 import type { HallChampion } from "./hall";
 import { championPhoto, frameStyle, queryChampions } from "./hall";
 import { AppError, must, sb } from "./sb";
-import { $, errorBox, esc, setBusy, toast } from "./ui";
+import { $, drawnCheck, errorBox, esc, setBusy, toast } from "./ui";
 
 const MAX_EDGE = 2000;
 
@@ -39,20 +39,47 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   let zoom = 1;
   let draftYear = "";
   let draftName = "";
+  let draftTeam = "";
+  let draftPoints = "";
+  let draftPos = "";
+  let draftUsers: string[] = [];
+  let people: { id: string; display_name: string }[] = [];
+  let links = new Map<number, string[]>();
   let dragging: { x: number; y: number; fx: number; fy: number } | null = null;
 
-  const loaded = await queryChampions();
+  const [loaded, profs] = await Promise.all([
+    queryChampions(),
+    sb.from("profiles").select("id, display_name").order("display_name"),
+  ]);
   if (!loaded) {
     el.innerHTML = errorBox(new AppError("El salón todavía no está disponible en la base."));
     return;
   }
+  if (profs.error) {
+    el.innerHTML = errorBox(new AppError(profs.error.message));
+    return;
+  }
   rows = loaded;
+  people = (profs.data ?? []) as { id: string; display_name: string }[];
+  links = new Map();
+  const syncLinks = async () => {
+    const fresh = await sb.from("champion_links").select("year, user_id");
+    if (fresh.error) throw new AppError(fresh.error.message);
+    const next = new Map<number, string[]>();
+    for (const row of (fresh.data ?? []) as { year: number; user_id: string }[]) {
+      const list = next.get(Number(row.year)) ?? [];
+      list.push(row.user_id);
+      next.set(Number(row.year), list);
+    }
+    links = next;
+  };
+  await syncLinks();
 
   const paint = () => {
     const src = preview ?? (editing ? championPhoto(editing.photo_path) : null);
     el.innerHTML = `<div class="grid-2">
       <form class="panel form-grid" id="hall-form" novalidate>
-        <div class="panel-head"><div><span class="eyebrow">Salón de la fama</span><h2>${editing ? `Editar ${editing.year}` : "Nuevo campeón"}</h2></div></div>
+        <div class="panel-head"><div><span class="eyebrow">Salón de la fama</span><h2>${editing ? `Editar ${editing.year}` : "Nuevo trofeo"}</h2></div></div>
         <div class="crop-frame" id="crop-frame">
           <div class="fame-photo" style="${frameStyle({ focus_x: focusX, focus_y: focusY, zoom })}">
             ${src ? `<img src="${esc(src)}" alt="Vista previa del encuadre" draggable="false">` : `<span class="fame-letter">+</span>`}
@@ -62,9 +89,18 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         <label class="field"><span>Acercar</span><input type="range" id="crop-zoom" min="1" max="2.5" step="0.01" value="${zoom}"></label>
         <label class="field"><span>Fotografía</span><input type="file" id="hall-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
         <div class="form-grid cols-2">
-          <label class="field"><span>Año</span><input type="number" id="hall-year" min="1990" max="2100" required value="${esc(draftYear)}"></label>
-          <label class="field"><span>Campeón</span><input type="text" id="hall-name" maxlength="40" required value="${esc(draftName)}" placeholder="Apodo"></label>
+          <label class="field"><span>Año del trofeo</span><input type="number" id="hall-year" min="1990" max="2100" required value="${esc(draftYear)}"></label>
+          <label class="field"><span>Nombre en el salón</span><input type="text" id="hall-name" maxlength="40" required value="${esc(draftName)}" placeholder="Apodo"></label>
         </div>
+        <div class="form-grid cols-2">
+          <label class="field"><span>Escudería de esa temporada</span><input type="text" id="hall-team" maxlength="60" value="${esc(draftTeam)}" placeholder="Solo si quedó registrada"></label>
+          <label class="field"><span>Puntos finales</span><input type="number" id="hall-points" min="0" step="1" value="${esc(draftPoints)}" placeholder="Opcional"></label>
+        </div>
+        <label class="field"><span>Posición final</span><input type="number" id="hall-pos" min="1" step="1" value="${esc(draftPos)}" placeholder="Opcional"></label>
+        <fieldset class="field trophy-links"><legend>Cuentas que reciben este trofeo</legend>
+          ${people.length ? `<div class="link-list">${people.map((person) => `<label class="check"><input type="checkbox" name="trophy-user" value="${esc(person.id)}" ${draftUsers.includes(person.id) ? "checked" : ""}>${drawnCheck}${esc(person.display_name)}</label>`).join("")}</div>` : `<p class="muted">No hay cuentas para vincular.</p>`}
+          <small>Elegí una o más si el título fue compartido. Al guardar, el trofeo se publica en todo el sitio. Repetir el mismo año no suma otro campeonato.</small>
+        </fieldset>
         <div id="hall-msg"></div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">${editing ? "Guardar cambios" : "Agregar al salón"}</button>
@@ -78,7 +114,8 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
             ? `<div class="list">${rows
                 .map((row) => {
                   const photo = championPhoto(row.photo_path);
-                  return `<div class="list-row hall-admin-row"><span class="hall-admin-thumb fame-photo" style="${frameStyle(row)}">${photo ? `<img src="${esc(photo)}" alt="" draggable="false">` : `<span class="fame-letter">${esc(row.champion.slice(0, 1))}</span>`}</span><div class="grow"><b>${esc(row.champion)}</b><small>${row.year}</small></div><button class="btn btn-sm" type="button" data-edit="${row.year}">Editar</button><button class="btn btn-sm btn-danger" type="button" data-del="${row.year}">Eliminar</button></div>`;
+                  const linked = (links.get(row.year) ?? []).map((id) => people.find((person) => person.id === id)?.display_name).filter((name): name is string => Boolean(name));
+                  return `<div class="list-row hall-admin-row"><span class="hall-admin-thumb fame-photo" style="${frameStyle(row)}">${photo ? `<img src="${esc(photo)}" alt="" draggable="false">` : `<span class="fame-letter">${esc(row.champion.slice(0, 1))}</span>`}</span><div class="grow"><b>${esc(row.champion)}</b><small>${row.year}${linked.length ? ` · ${esc(linked.join(", "))}` : " · sin cuenta vinculada"}</small></div><button class="btn btn-sm" type="button" data-edit="${row.year}">Editar</button><button class="btn btn-sm btn-danger" type="button" data-del="${row.year}">Eliminar</button></div>`;
                 })
                 .join("")}</div>`
             : `<p class="muted">Todavía no hay campeones cargados.</p>`
@@ -116,6 +153,20 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     $<HTMLInputElement>("#hall-name")!.addEventListener("input", (event) => {
       draftName = (event.target as HTMLInputElement).value;
     });
+    $<HTMLInputElement>("#hall-team")!.addEventListener("input", (event) => {
+      draftTeam = (event.target as HTMLInputElement).value;
+    });
+    $<HTMLInputElement>("#hall-points")!.addEventListener("input", (event) => {
+      draftPoints = (event.target as HTMLInputElement).value;
+    });
+    $<HTMLInputElement>("#hall-pos")!.addEventListener("input", (event) => {
+      draftPos = (event.target as HTMLInputElement).value;
+    });
+    el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]').forEach((box) =>
+      box.addEventListener("change", () => {
+        draftUsers = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
+      }),
+    );
     $<HTMLInputElement>("#hall-file")!.addEventListener("change", (event) => {
       const next = (event.target as HTMLInputElement).files?.[0] ?? null;
       if (!next) return;
@@ -147,6 +198,10 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         editing = row;
         draftYear = String(row.year);
         draftName = row.champion;
+        draftTeam = row.team_name ?? "";
+        draftPoints = row.points == null ? "" : String(row.points);
+        draftPos = row.finish_position == null ? "" : String(row.finish_position);
+        draftUsers = [...(links.get(row.year) ?? [])];
         focusX = row.focus_x;
         focusY = row.focus_y;
         zoom = row.zoom;
@@ -170,6 +225,10 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     editing = null;
     draftYear = "";
     draftName = "";
+    draftTeam = "";
+    draftPoints = "";
+    draftPos = "";
+    draftUsers = [];
     focusX = 50;
     focusY = 50;
     zoom = 1;
@@ -179,12 +238,20 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     const btn = $<HTMLButtonElement>("#hall-form button[type=submit]");
     const msg = $("#hall-msg")!;
     msg.innerHTML = "";
-    const year = Number($<HTMLInputElement>("#hall-year")!.value);
-    const champion = $<HTMLInputElement>("#hall-name")!.value.trim();
-    try {
-      if (!Number.isInteger(year) || year < 1990 || year > 2100) throw new AppError("El año tiene que estar entre 1990 y 2100.");
-      if (!champion || champion.length > 40) throw new AppError("El nombre del campeón tiene que tener entre 1 y 40 caracteres.");
-      if (!editing && rows.some((row) => row.year === year)) throw new AppError("Ese año ya tiene un campeón. Editalo desde la lista.");
+      const year = Number($<HTMLInputElement>("#hall-year")!.value);
+      const champion = $<HTMLInputElement>("#hall-name")!.value.trim();
+      const teamName = $<HTMLInputElement>("#hall-team")!.value.trim() || null;
+      const pointsRaw = $<HTMLInputElement>("#hall-points")!.value.trim();
+      const posRaw = $<HTMLInputElement>("#hall-pos")!.value.trim();
+      const userIds = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
+      try {
+        if (!Number.isInteger(year) || year < 1990 || year > 2100) throw new AppError("El año tiene que estar entre 1990 y 2100.");
+        if (!champion || champion.length > 40) throw new AppError("El nombre del campeón tiene que tener entre 1 y 40 caracteres.");
+        if (!editing && rows.some((row) => row.year === year)) throw new AppError("Ese año ya tiene un campeón. Editalo desde la lista.");
+        const points = pointsRaw === "" ? null : Number(pointsRaw);
+        const finish = posRaw === "" ? null : Number(posRaw);
+        if (points != null && (!Number.isInteger(points) || points < 0)) throw new AppError("Los puntos finales tienen que ser un entero de cero para arriba.");
+        if (finish != null && (!Number.isInteger(finish) || finish < 1)) throw new AppError("La posición final tiene que ser un entero de 1 para arriba.");
       setBusy(btn, true, "Guardando…");
       let photoPath = editing?.photo_path ?? null;
       if (file) {
@@ -195,14 +262,32 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         if (photoPath) await sb.storage.from("champions").remove([photoPath]);
         photoPath = path;
       }
-      const payload = { year, champion, photo_path: photoPath, focus_x: round(focusX), focus_y: round(focusY), zoom: round(zoom), updated_at: new Date().toISOString() };
+      if (editing && editing.year !== year) must(await sb.from("champion_links").delete().eq("year", editing.year).select("year"));
+      const payload = {
+        year,
+        champion,
+        photo_path: photoPath,
+        focus_x: round(focusX),
+        focus_y: round(focusY),
+        zoom: round(zoom),
+        team_name: teamName,
+        points,
+        finish_position: finish,
+        updated_at: new Date().toISOString(),
+      };
       const saved = must(await (editing
         ? sb.from("hall_champions").update(payload).eq("year", editing.year).select("year")
         : sb.from("hall_champions").insert(payload).select("year"))) as { year: number }[];
       if (!saved.length) throw new AppError("No se pudo guardar. Solo un administrador puede modificar el salón.");
+      must(await sb.from("champion_links").delete().eq("year", year).select("year"));
+      if (userIds.length) {
+        const linked = must(await sb.from("champion_links").insert(userIds.map((id) => ({ year, user_id: id }))).select("user_id")) as { user_id: string }[];
+        if (linked.length !== userIds.length) throw new AppError("No se pudieron vincular todas las cuentas. Solo un administrador puede asignar trofeos.");
+      }
       toast(editing ? "Campeón actualizado." : "Campeón agregado al salón.");
       clearDraft();
       rows = (await queryChampions()) ?? [];
+      await syncLinks();
       paint();
     } catch (error) {
       msg.innerHTML = errorBox(error);
@@ -219,6 +304,7 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
       if (editing?.year === row.year) clearDraft();
       toast("Campeón eliminado.");
       rows = (await queryChampions()) ?? rows.filter((item) => item.year !== row.year);
+      await syncLinks();
       paint();
     } catch (error) {
       if (msg) msg.innerHTML = errorBox(error);

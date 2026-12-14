@@ -1,3 +1,4 @@
+import { crownYear } from "./marks";
 import { sb } from "./sb";
 import { esc } from "./ui";
 
@@ -8,6 +9,9 @@ export interface HallChampion {
   focus_x: number;
   focus_y: number;
   zoom: number;
+  team_name?: string | null;
+  points?: number | null;
+  finish_position?: number | null;
 }
 
 const FALLBACK: HallChampion[] = [
@@ -37,12 +41,18 @@ function mapChampion(row: HallChampion): HallChampion {
     focus_x: Number(row.focus_x),
     focus_y: Number(row.focus_y),
     zoom: Number(row.zoom),
+    team_name: row.team_name ?? null,
+    points: row.points == null ? null : Number(row.points),
+    finish_position: row.finish_position == null ? null : Number(row.finish_position),
   };
 }
 
 /** null si la tabla todavía no está en la base. */
 export async function queryChampions(): Promise<HallChampion[] | null> {
-  const res = await sb.from("hall_champions").select("year, champion, photo_path, focus_x, focus_y, zoom").order("year", { ascending: false });
+  const full = await sb.from("hall_champions").select("year, champion, photo_path, focus_x, focus_y, zoom, team_name, points, finish_position").order("year", { ascending: false });
+  const res = full.error
+    ? await sb.from("hall_champions").select("year, champion, photo_path, focus_x, focus_y, zoom").order("year", { ascending: false })
+    : full;
   if (res.error) return null;
   return ((res.data ?? []) as HallChampion[]).map(mapChampion);
 }
@@ -62,7 +72,7 @@ function slide(c: HallChampion): string {
     <div class="fame-photo">${photo}</div>
     <div class="fame-caption">
       <span class="eyebrow">Campeón del prode</span>
-      <h2 class="fame-name">${esc(c.champion)}</h2>
+      <h2 class="fame-name${crownYear() === c.year ? " is-crown" : ""}">${esc(c.champion)}</h2>
       <span class="fame-year">${c.year}</span>
     </div>
   </article>`;

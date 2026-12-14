@@ -1,9 +1,10 @@
-import { colourOf, getSeason, loadSeason, type Season, type SeasonData } from "../lib/data";
+import { clearSeasonCache, colourOf, getSeason, loadSeason, type Season, type SeasonData } from "../lib/data";
 import { crestMark, flagMark } from "../lib/identity";
 import { boot } from "../lib/layout";
 import { call, must, sb } from "../lib/sb";
-import { $, $$, chip, empty, errorBox, esc, fmtDateTime, fromLocalInput, pageHead, setBusy, toLocalInput, toast } from "../lib/ui";
+import { $, $$, chip, drawnCheck, empty, errorBox, esc, fmtDateTime, fromLocalInput, pageHead, setBusy, toLocalInput, toast } from "../lib/ui";
 import { hallAdmin } from "../lib/hall-admin";
+import { identHtml } from "../lib/marks";
 import { newsDesk } from "../lib/news-admin";
 import { syncPanel } from "../lib/widgets";
 
@@ -52,11 +53,11 @@ interface State {
 
 async function load(): Promise<State> {
   const seasons = must(await sb.from("seasons").select("*").order("year", { ascending: false })) as Season[];
-  const season = await getSeason();
+  const season = await getSeason({ fresh: true });
   if (!season) return { seasons, d: null, enrollments: [], audit: [], corrections: [], results: [] };
   const y = season.year;
   const [d, enr, aud, cor] = await Promise.all([
-    loadSeason(season),
+    loadSeason(season, { fresh: true }),
     sb.from("enrollments").select("user_id, status, confirmed_at, created_at, predictions_updated_at, reviewed_at, review_note").eq("season", y).order("created_at"),
     sb.from("audit_logs").select("id, action, details, actor_email, created_at").order("created_at", { ascending: false }).limit(80),
     sb.from("standing_corrections").select("kind, entry, position, wins, reason, created_at").eq("season", y),
@@ -197,7 +198,9 @@ boot("admin", async ({ me, main }) => {
           ${field("Cierre de inscripciones (hora ARG)", `<input type="datetime-local" name="close" value="${toLocalInput(cur?.enrollment_close_date ?? null)}" ${closed ? "disabled" : ""}>`, closed ? "El plazo de inscripción ya cerró. No se puede extender ni reabrir desde el panel." : "Si la primera carrera larga antes, el cierre es la largada.")}
         </div>
         ${field("Notas", `<textarea name="notes" maxlength="1000">${esc(cur?.notes ?? "")}</textarea>`)}
-        <label class="check"><input type="checkbox" name="is_active" ${!cur || cur.is_active ? "checked" : ""}> Temporada activa (desactiva las demás)</label>
+        <label class="check"><input type="checkbox" name="is_active" ${!cur || cur.is_active ? "checked" : ""}>${drawnCheck} Temporada activa (desactiva las demás)</label>
+        <label class="check"><input type="checkbox" name="conceal_finale" ${cur?.conceal_finale ? "checked" : ""}>${drawnCheck} Ocultar todos los puntos</label>
+        <p class="muted">Mientras esté activo, el grupo no ve la tabla, la evolución, las cifras ni el diario. Este panel sigue mostrando la tabla real.</p>
         <div id="season-msg"></div>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Guardar temporada</button>${cur ? `<button class="btn" type="button" id="new-season">Nueva temporada</button>` : ""}</div>
       </form>`)}
@@ -214,16 +217,20 @@ boot("admin", async ({ me, main }) => {
       e.preventDefault();
       const f = new FormData(form);
       const close = closed ? cur!.enrollment_close_date : fromLocalInput(String(f.get("close") ?? ""));
-      act(form.querySelector("button[type=submit]"), "#season-msg", () =>
-        call("admin", "save-season", {
-          year: Number(f.get("year")),
+      act(form.querySelector("button[type=submit]"), "#season-msg", async () => {
+        const year = Number(f.get("year"));
+        await call("admin", "save-season", {
+          year,
           name: String(f.get("name") ?? ""),
           status: String(f.get("status")),
           is_active: f.get("is_active") === "on",
           enrollment_open_date: fromLocalInput(String(f.get("open") ?? "")),
           enrollment_close_date: close,
           notes: String(f.get("notes") ?? ""),
-        }), "Temporada guardada.");
+        });
+        must(await sb.rpc("set_conceal_finale", { p_year: year, p_on: f.get("conceal_finale") === "on" }));
+        clearSeasonCache();
+      }, "Temporada guardada.");
     });
   }
 
@@ -240,10 +247,10 @@ boot("admin", async ({ me, main }) => {
         ${field("Victorias exactas", num("wins_exact", r.wins_exact))}
         ${field("Diferencia de una victoria", num("wins_near", r.wins_near))}
       </div>
-      <label class="check"><input type="checkbox" name="x2_required" ${r.x2_required ? "checked" : ""} ${locked ? "disabled" : ""}> X2 obligatorio en cada categoría</label>
-      <label class="check"><input type="checkbox" name="enforce_team_wins" ${r.enforce_team_wins ? "checked" : ""} ${locked ? "disabled" : ""}> Las victorias de cada constructor tienen que igualar la suma de sus pilotos</label>
+      <label class="check"><input type="checkbox" name="x2_required" ${r.x2_required ? "checked" : ""} ${locked ? "disabled" : ""}>${drawnCheck} X2 obligatorio en cada categoría</label>
+      <label class="check"><input type="checkbox" name="enforce_team_wins" ${r.enforce_team_wins ? "checked" : ""} ${locked ? "disabled" : ""}>${drawnCheck} Las victorias de cada constructor tienen que igualar la suma de sus pilotos</label>
       ${field("Desempates", `<textarea name="tiebreakers" maxlength="400" ${locked ? "disabled" : ""}>${esc(r.tiebreakers ?? "")}</textarea>`)}
-      <label class="check"><input type="checkbox" name="locked" ${locked ? "checked disabled" : ""}> Bloquear el reglamento (no se puede deshacer)</label>
+      <label class="check"><input type="checkbox" name="locked" ${locked ? "checked disabled" : ""}>${drawnCheck} Bloquear el reglamento (no se puede deshacer)</label>
       <div id="rules-msg"></div>
       ${locked ? "" : `<div class="form-actions"><button class="btn btn-primary" type="submit">Guardar reglamento</button></div>`}
     </form>`);
@@ -277,7 +284,7 @@ boot("admin", async ({ me, main }) => {
     el.innerHTML = `<div id="part-msg" style="margin-bottom:12px"></div>
       ${panel("Para confirmar", `${requests.length} ${requests.length === 1 ? "predicción enviada" : "predicciones enviadas"}`, requests.length
         ? `<div class="list">${requests
-            .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Envió su predicción el ${fmtDateTime(e.predictions_updated_at ?? e.created_at)}</small></div>
+            .map((e) => `<div class="list-row"><div class="grow">${identHtml(d.profiles.get(e.user_id))}<small>Envió su predicción el ${fmtDateTime(e.predictions_updated_at ?? e.created_at)}</small></div>
               <a class="btn btn-sm" href="participante.html?user=${e.user_id}">Ver predicción</a>
               <button class="btn btn-sm btn-primary" data-approve="${e.user_id}">Confirmar</button>
               <button class="btn btn-sm btn-danger" data-reject="${e.user_id}" data-name="${esc(name(e.user_id))}">Rechazar</button></div>`)
@@ -285,17 +292,17 @@ boot("admin", async ({ me, main }) => {
         : empty("users", "Sin predicciones enviadas", "Cuando alguien termine su predicción y la envíe, aparece acá para que confirmes su participación."))}
       ${panel("Participantes", `${list.length} confirmados`, list.length
         ? `<div class="list">${list
-            .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Confirmado ${fmtDateTime(e.confirmed_at)}${e.predictions_updated_at ? ` · guardó ${fmtDateTime(e.predictions_updated_at)}` : ""}</small></div>
+            .map((e) => `<div class="list-row"><div class="grow">${identHtml(d.profiles.get(e.user_id))}<small>Confirmado ${fmtDateTime(e.confirmed_at)}${e.predictions_updated_at ? ` · guardó ${fmtDateTime(e.predictions_updated_at)}` : ""}</small></div>
               ${chip("Confirmada", "chip-green")}
               <a class="btn btn-sm" href="participante.html?user=${e.user_id}">Ver ficha</a>
               <button class="btn btn-sm btn-danger" data-rm="${e.user_id}" data-name="${esc(name(e.user_id))}">Remover</button></div>`)
             .join("")}</div>`
         : empty("users", "Sin participantes", "Cuando confirmes una participación, aparece acá."))}
       ${drafting.length ? panel("Armando", `${drafting.length} ${drafting.length === 1 ? "borrador" : "borradores"}`, `<p class="muted" style="margin-bottom:12px">Si alguien dejó la predicción armada y no la envió, podés sacar ese borrador. No queda en el prode y, si vuelve, empieza de nuevo.</p><div class="list">${drafting
-        .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Sin enviar${e.predictions_updated_at ? ` · último movimiento ${fmtDateTime(e.predictions_updated_at)}` : ` · empezó ${fmtDateTime(e.created_at)}`}</small></div>${chip("Borrador")}<button class="btn btn-sm btn-danger" data-drop="${e.user_id}" data-name="${esc(name(e.user_id))}">Sacar</button></div>`)
+        .map((e) => `<div class="list-row"><div class="grow">${identHtml(d.profiles.get(e.user_id))}<small>Sin enviar${e.predictions_updated_at ? ` · último movimiento ${fmtDateTime(e.predictions_updated_at)}` : ` · empezó ${fmtDateTime(e.created_at)}`}</small></div>${chip("Borrador")}<button class="btn btn-sm btn-danger" data-drop="${e.user_id}" data-name="${esc(name(e.user_id))}">Sacar</button></div>`)
         .join("")}</div>`) : ""}
       ${rejected.length ? panel("Historial", `${rejected.length} rechazadas`, `<div class="list">${rejected
-        .map((e) => `<div class="list-row"><div class="grow"><b>${esc(name(e.user_id))}</b><small>Rechazada ${fmtDateTime(e.reviewed_at)}${e.review_note ? ` · ${esc(e.review_note)}` : ""}</small></div>
+        .map((e) => `<div class="list-row"><div class="grow">${identHtml(d.profiles.get(e.user_id))}<small>Rechazada ${fmtDateTime(e.reviewed_at)}${e.review_note ? ` · ${esc(e.review_note)}` : ""}</small></div>
           ${chip("Rechazada", "chip-red")}<button class="btn btn-sm" data-approve="${e.user_id}">Confirmar igual</button></div>`)
         .join("")}</div>`) : ""}`;
 

@@ -1,6 +1,7 @@
-import { getSeason, loadSeason, type ProdeRow } from "../lib/data";
+import { getSeason, loadSeason, personColour, sealPublic, type ProdeRow } from "../lib/data";
 import { boot } from "../lib/layout";
-import { $, $$, avatar, downloadCsv, empty, esc, movement, pageHead } from "../lib/ui";
+import { identHtml } from "../lib/marks";
+import { $, $$, avatar, downloadCsv, empty, esc, movement, pageHead, sealedBanner } from "../lib/ui";
 
 type Tab = "general" | "pilotos" | "constructores";
 const KEY: Record<Tab, keyof ProdeRow> = { general: "total_points", pilotos: "driver_points", constructores: "team_points" };
@@ -23,11 +24,12 @@ boot("clasificacion", async ({ me, main }) => {
     main.innerHTML = pageHead("Campeonato", "Clasificación") + empty("calendar", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, tus predicciones van a aparecer acá.");
     return;
   }
-  const d = await loadSeason(season);
+  const d = sealPublic(await loadSeason(season));
   let tab: Tab = "general";
   const name = (id: string) => d.profiles.get(id)?.display_name ?? "Participante";
 
   main.innerHTML = `${pageHead("Campeonato", "Clasificación", esc(season.name), d.prode.length ? `<button class="btn btn-sm" id="csv">Exportar CSV</button>` : "")}
+    ${d.sealed ? sealedBanner(d.sealedLabels) : ""}
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="general" aria-selected="true">General</button>
       <button role="tab" data-tab="pilotos" aria-selected="false">Pilotos</button>
@@ -37,7 +39,9 @@ boot("clasificacion", async ({ me, main }) => {
 
   const render = () => {
     if (!d.prode.length) {
-      $("#board")!.innerHTML = empty("table", "Sin clasificación todavía", "La tabla arranca cuando se procese el primer Gran Premio.");
+      $("#board")!.innerHTML = d.sealed
+        ? empty("lock", "Puntos ocultos", "La tabla vuelve cuando el administrador publique los puntos.")
+        : empty("table", "Sin clasificación todavía", "La tabla arranca cuando se procese el primer Gran Premio.");
       return;
     }
     $("#board")!.innerHTML = `<div class="table-wrap"><table class="data"><thead><tr>
@@ -45,8 +49,9 @@ boot("clasificacion", async ({ me, main }) => {
     </tr></thead><tbody>${rank(d.prode, tab)
       .map((r) => {
         const p = d.profiles.get(r.user_id);
+        const colour = personColour(p, 0);
         return `<tr class="${r.user_id === me?.id ? "me" : ""}"><td class="pos">${r.shown}</td>
-          <td><a class="who" href="participante.html?user=${r.user_id}">${avatar(p, 32)}<b>${esc(name(r.user_id))}</b></a></td>
+          <td><a class="who" href="participante.html?user=${r.user_id}" style="--c:${colour}">${avatar(p, 32, { ring: colour })}${identHtml(p)}</a></td>
           <td class="r">${r.driver_points}</td><td class="r">${r.team_points}</td><td class="r total">${r.total_points}</td><td class="c">${movement(r.movement)}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;

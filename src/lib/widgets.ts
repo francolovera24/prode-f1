@@ -1,5 +1,6 @@
 import type { Series } from "./chart";
 import { personColour, type SeasonData, type SyncState } from "./data";
+import { chartLook } from "./marks";
 import { chip, esc, fmtDateTime } from "./ui";
 
 /** Panel de estado de la sincronización con OpenF1 */
@@ -30,7 +31,16 @@ export function historySeries(d: SeasonData, limit?: number): { labels: string[]
     ids.map((id, i): Series => {
       const p = d.profiles.get(id);
       const byRound = new Map(d.history.filter((h) => h.user_id === id).map((h) => [h.round, h[key]]));
-      return { id, name: p?.display_name ?? "Participante", color: personColour(p, i), values: rounds.map((r) => byRound.get(r) ?? null) };
+      const look = chartLook(id);
+      return {
+        id,
+        name: p?.display_name ?? "Participante",
+        color: personColour(p, i),
+        dash: look.dash,
+        labelColor: look.labelColor,
+        suffix: look.suffix,
+        values: rounds.map((r) => byRound.get(r) ?? null),
+      };
     });
   return {
     labels: rounds.map((r) => `R${r}`),

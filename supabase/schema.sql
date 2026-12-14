@@ -41,8 +41,10 @@ create table if not exists public.seasons (
   enrollment_close_date timestamptz,
   scoring_locked boolean not null default false,
   notes text,
+  conceal_finale boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.seasons add column if not exists conceal_finale boolean not null default false;
 create unique index if not exists seasons_one_active on public.seasons (is_active) where is_active;
 
 -- Inscripción: borrador (arma la predicción) → pendiente (la envió, espera al admin) → confirmada; o rechazada
@@ -392,6 +394,28 @@ insert into public.hall_champions (year, champion) values
   (2026, 'Ferra'), (2025, 'Piña'), (2024, 'Juampi'), (2023, 'Churri')
 on conflict (year) do nothing;
 
+alter table public.hall_champions add column if not exists team_name text;
+alter table public.hall_champions add column if not exists points int;
+alter table public.hall_champions add column if not exists finish_position int;
+
+-- Un título por cuenta y año. Varias cuentas en el mismo año = campeonato compartido.
+-- Solo un administrador puede escribir. La corona vigente es el año más reciente de esta tabla.
+create table if not exists public.champion_links (
+  year int not null references public.hall_champions (year) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (year, user_id)
+);
+alter table public.champion_links enable row level security;
+drop policy if exists "lectura titulos" on public.champion_links;
+create policy "lectura titulos" on public.champion_links for select to anon, authenticated using (true);
+drop policy if exists "admin escribe titulos" on public.champion_links;
+create policy "admin escribe titulos" on public.champion_links for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+grant select on public.champion_links to anon, authenticated;
+grant insert, update, delete on public.champion_links to authenticated;
+grant all on public.champion_links to service_role;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('champions', 'champions', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
@@ -418,6 +442,27 @@ $$;
 
 grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int), public.paddock_board(int)
   to anon, authenticated, service_role;
+
+-- El administrador cierra los puntos de las últimas carreras sin tocar el puntaje real.
+create or replace function public.set_conceal_finale(p_year int, p_on boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Solo el administrador puede ocultar el cierre.';
+  end if;
+  update public.seasons set conceal_finale = coalesce(p_on, false) where year = p_year;
+  if not found then
+    raise exception 'La temporada no existe.';
+  end if;
+end;
+$$;
+
+revoke all on function public.set_conceal_finale(int, boolean) from public, anon;
+grant execute on function public.set_conceal_finale(int, boolean) to authenticated, service_role;
 
 -- ============ Fotos de perfil (Storage) ============
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

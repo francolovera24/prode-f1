@@ -1,5 +1,7 @@
-import { getSeason, loadSeason, type Profile } from "../lib/data";
+import { clearSeasonCache, getSeason, loadSeason, rememberProfile, type Profile, type Team } from "../lib/data";
+import { crestMark } from "../lib/identity";
 import { boot } from "../lib/layout";
+import { accentFor, accentOf, identHtml, isDefending, palmaresHtml } from "../lib/marks";
 import { AppError, must, sb } from "../lib/sb";
 import { $, avatar, errorBox, esc, pageHead, setBusy, toast } from "../lib/ui";
 
@@ -11,7 +13,8 @@ boot(
     const p: Profile = { ...me! };
     const season = await getSeason();
     const d = season ? await loadSeason(season) : null;
-    const teams = d?.teams.map((t) => t.name) ?? [];
+    const squads: Team[] = d?.teams ?? [];
+    const teams = squads.map((t) => t.name);
     const drivers = d?.drivers.map((x) => x.full_name) ?? [];
     let file: File | null = null;
 
@@ -33,10 +36,8 @@ boot(
             <datalist id="drivers">${drivers.map((t) => `<option value="${esc(t)}">`).join("")}</datalist>
             <label class="field"><span>Frase personal</span><input type="text" name="tagline" maxlength="140" value="${esc(p.tagline ?? "")}" placeholder="Este año sí, el campeonato es mío."></label>
             <label class="field"><span>Biografía</span><textarea name="bio" maxlength="800">${esc(p.bio ?? "")}</textarea></label>
-            <div class="form-grid cols-2">
-              <label class="field"><span>Número de competición</span><input type="number" name="race_number" min="0" max="999" step="1" value="${p.race_number ?? ""}"></label>
-              <label class="field"><span>Color para gráficos</span><input type="color" name="chart_color" value="${esc(p.chart_color)}"></label>
-            </div>
+            <label class="field"><span>Número de competición</span><input type="number" name="race_number" min="0" max="999" step="1" value="${p.race_number ?? ""}"></label>
+            <div class="identity-card" id="identity"></div>
           </div>
           <div id="msg" style="margin-top:14px"></div>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Guardar perfil</button></div>
@@ -45,7 +46,8 @@ boot(
           <span class="eyebrow">Vista previa</span>
           <div id="preview" style="max-width:280px;margin-top:10px"></div>
         </div>
-      </div>`;
+      </div>
+      ${palmaresHtml(p.id)}`;
 
     const form = $<HTMLFormElement>("#form")!;
     const val = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value.trim();
@@ -59,14 +61,18 @@ boot(
       tagline: val("tagline") || null,
       bio: val("bio") || null,
       race_number: val("race_number") === "" ? null : Number(val("race_number")),
-      chart_color: val("chart_color").toUpperCase(),
+      chart_color: (val("favorite_team") || null) === (p.favorite_team ?? null) ? accentOf(p.id) : accentFor({ favorite_team: val("favorite_team") || null }, squads),
       avatar_url: previewUrl ?? p.avatar_url,
     });
     const preview = () => {
       const x = draft();
-      $("#av")!.innerHTML = avatar(x, 56);
-      $("#preview")!.innerHTML = `<div class="person" style="--c:${esc(x.chart_color)}"><div class="bar"></div>${x.race_number != null ? `<span class="num">#${x.race_number}</span>` : ""}
-        <div class="body">${avatar(x, 84, { ring: x.chart_color })}<h3>${esc(x.display_name)}</h3><span class="team">${esc(x.favorite_team ?? "Sin escudería favorita")}</span>${x.tagline ? `<span class="muted" style="font-size:12px">“${esc(x.tagline)}”</span>` : ""}</div>
+      const colour = x.chart_color;
+      const defending = isDefending(p.id);
+      const named = defending ? identHtml({ ...p, display_name: x.display_name }) : `<span class="ident"><b class="who-name" style="color:${esc(colour)}">${esc(x.display_name)}</b></span>`;
+      $("#av")!.innerHTML = avatar(x, 56, { ring: colour });
+      $("#identity")!.innerHTML = `<span class="eyebrow">Identidad</span><div class="identity-line">${crestMark(x.favorite_team)}<span class="swatch" style="background:${esc(colour)}"></span><span>${esc(x.favorite_team || "Sin escudería favorita")}</span></div><p class="muted">El color sale de la escudería. Si la cambiás, se actualiza en toda la temporada.</p>`;
+      $("#preview")!.innerHTML = `<div class="person" style="--c:${esc(colour)}"><div class="bar"></div>${x.race_number != null ? `<span class="num">#${x.race_number}</span>` : ""}
+        <div class="body">${avatar(x, 84, { ring: colour })}<h3>${named}</h3><span class="team">${esc(x.favorite_team ?? "Sin escudería favorita")}</span>${x.tagline ? `<span class="muted" style="font-size:12px">“${esc(x.tagline)}”</span>` : ""}</div>
         <div class="foot"><span>Posición <b>—</b></span><span>Puntos <b>—</b></span></div></div>`;
     };
     form.addEventListener("input", preview);
@@ -121,6 +127,8 @@ boot(
         };
         must(await sb.from("profiles").update(patch).eq("id", p.id).select("id").single());
         Object.assign(p, patch);
+        rememberProfile(p);
+        clearSeasonCache();
         file = null;
         previewUrl = null;
         toast("Perfil guardado.");

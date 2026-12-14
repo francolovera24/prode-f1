@@ -1,5 +1,6 @@
 import { confirmedIds, driverLabel, getSeason, isOpen, loadPaddock, loadSeason, personColour, teamColour, validRaces, type Profile, type SeasonData } from "../lib/data";
 import { crestMark, flagMark } from "../lib/identity";
+import { identHtml } from "../lib/marks";
 import { icon } from "../lib/icons";
 import { boot } from "../lib/layout";
 import { buildPaddock, heatColor, mostDivisive, spotlight, type AgainstCall, type EntityConsensus, type Gap, type GroupCall, type PadCategory, type PadField, type RealityRow } from "../lib/paddock";
@@ -444,7 +445,7 @@ boot("paddock", async ({ main }) => {
   function personBlock(id: string, size: number): string {
     const p = people.get(id);
     const profile: Pick<Profile, "display_name" | "avatar_url" | "chart_color"> = p?.profile ?? { display_name: p?.name ?? "Participante", avatar_url: null, chart_color: p?.color ?? "#1F232C" };
-    return `<span class="pad-person">${avatar(profile, size, { ring: p?.color })}<span class="pad-name">${esc(p?.name ?? "Participante")}</span></span>`;
+    return `<span class="pad-person">${avatar(p?.profile ?? profile, size, { ring: p?.color })}<span class="pad-name">${p?.profile ? identHtml(p.profile) : esc(p?.name ?? "Participante")}</span></span>`;
   }
 
   function tabs(): string {

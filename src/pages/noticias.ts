@@ -2,7 +2,8 @@ import { getSeason, loadSeason, personColour, type Profile, type SeasonData } fr
 import { boot } from "../lib/layout";
 import { seasonStories } from "../lib/news-build";
 import type { NewsBoardRow, NewsStory, SeasonNote } from "../lib/news";
-import { avatar, empty, esc, pageHead } from "../lib/ui";
+import { identHtml } from "../lib/marks";
+import { avatar, empty, esc, pageHead, sealedBanner } from "../lib/ui";
 
 boot("noticias", async ({ main }) => {
   const season = await getSeason();
@@ -12,6 +13,10 @@ boot("noticias", async ({ main }) => {
     return;
   }
   const d = await loadSeason(season);
+  if (d.season.conceal_finale) {
+    main.innerHTML = head + sealedBanner() + empty("lock", "Diario bajo llave", "Las crónicas y las cifras de la tabla no se publican mientras los puntos estén ocultos.");
+    return;
+  }
   if (!d.history.length) {
     main.innerHTML = head + empty("flag", "Todavía no hay una fecha para contar", "El diario arranca cuando se corre el primer Gran Premio y la tabla del prode se mueve.");
     return;
@@ -88,7 +93,7 @@ function board(rows: NewsBoardRow[], d: SeasonData): string {
     const delta = row.delta > 0 ? `+${row.delta}` : String(row.delta);
     return `<tr>
       <td class="news-pos">${row.position}</td>
-      <td><a class="who" href="participante.html?user=${esc(row.userId)}" style="--c:${esc(colour)}">${avatar(face(profile, row.name, colour), 32)}<b class="script-name">${esc(row.name)}</b></a></td>
+      <td><a class="who" href="participante.html?user=${esc(row.userId)}" style="--c:${esc(colour)}">${avatar(face(profile, row.name, colour), 32, { ring: colour })}${profile ? identHtml(profile) : `<b class="who-name">${esc(row.name)}</b>`}</a></td>
       <td class="news-pts">${row.points}</td>
       <td class="news-delta ${row.delta > 0 ? "up" : row.delta < 0 ? "down" : ""}"><b>${delta}</b><small>${moved}</small></td>
     </tr>`;

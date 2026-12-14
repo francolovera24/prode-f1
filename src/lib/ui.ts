@@ -68,6 +68,14 @@ export function movement(n: number): string {
   return `<span class="mv-same" title="Sin cambios">—</span>`;
 }
 
+/** Checkbox que se dibuja solo. MIT, SelfMadeSystem: https://uiverse.io/SelfMadeSystem/green-bobcat-29 */
+export const drawnCheck = `<svg class="drawn-check" viewBox="0 0 64 64" aria-hidden="true"><path class="path" pathLength="575.0541381835938" d="M 0 16 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 16 L 32 48 L 64 16 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 16"></path></svg>`;
+
+/** Aviso de que la temporada no muestra puntos ni el diario. */
+export function sealedBanner(_labels: string[] = []): string {
+  return `<div class="alert alert-gold">Los puntos de esta temporada están ocultos, y el diario también. Vuelven cuando el administrador los publique.</div>`;
+}
+
 export const pageHead = (eyebrow: string, title: string, subtitle = "", actions = "") =>
   `<div class="page-head"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}</div>${
     actions ? `<div class="actions">${actions}</div>` : ""

@@ -69,8 +69,10 @@ const html = (file, title, bodyClass = "") => `<!DOCTYPE html>
 function copyStatic() {
   mkdirSync("dist/assets/css", { recursive: true });
   mkdirSync("dist/assets/fonts", { recursive: true });
+  mkdirSync("dist/assets/img", { recursive: true });
   cpSync("src/css", "dist/assets/css", { recursive: true });
   cpSync("src/fonts", "dist/assets/fonts", { recursive: true });
+  cpSync("src/img", "dist/assets/img", { recursive: true });
   copyFileSync("config.js", "dist/assets/config.js");
   for (const [file, title, cls] of PAGES) writeFileSync(`dist/${file}.html`, html(file, title, cls));
 }
