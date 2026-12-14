@@ -1029,6 +1029,14 @@ html[data-theme="auto"] .theme-btn { box-shadow: inset 0 -2px 0 var(--gold); }
   flex: 0 0 auto; font: 700 10px/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--gold-ink); border: 1px solid var(--gold); border-radius: 99px; padding: 3px 6px;
 }
+@media (max-width: 759px) {
+  .site-header .trophy,
+  .site-header .crown-tag,
+  .profile-hero h1 .trophy,
+  .profile-hero h1 .crown-tag { display: none; }
+  .user-btn #me-name { min-width: 0; }
+  .profile-hero h1 .who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+}
 .trophy {
   position: relative; display: inline-flex; align-items: center; gap: 1px; flex: 0 0 auto;
   color: var(--gold-ink); padding: 0; line-height: 0; cursor: pointer;
