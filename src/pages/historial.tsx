@@ -6,7 +6,7 @@ import { must, sb } from "../lib/sb";
 import { downloadCsv } from "../lib/ui";
 import { notifyIdentity } from "../react/html";
 import { Boot, mount, useSeasonPage } from "../react/layout";
-import { ErrorBox, Ident, PageHead, SealedBanner } from "../react/ui";
+import { ErrorBox, Ident, Loading, PageHead, SealedBanner } from "../react/ui";
 
 const PODIUM = ["var(--gold)", "var(--silver)", "var(--bronze)"];
 
@@ -33,7 +33,7 @@ function HistorialPage() {
     if (host.current && data) mountCarousel(host.current, data.champions);
   }, [data]);
   if (error) return <ErrorBox error={error} />;
-  if (!data) return null;
+  if (!data) return <Loading label="Cargando el historial…" />;
   const { seasons, standings, people, champions } = data;
   const name = (id: string) => people.get(id)?.display_name ?? "Participante";
   const covered = new Set(standings.map((r) => r.season));

@@ -5,6 +5,8 @@ import { $, drawnCheck, errorBox, esc, setBusy, toast } from "./ui";
 
 const MAX_EDGE = 2000;
 
+type Person = { id: string; display_name: string; trophy_hidden: boolean };
+
 async function toJpeg(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
@@ -43,13 +45,14 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   let draftPoints = "";
   let draftPos = "";
   let draftUsers: string[] = [];
-  let people: { id: string; display_name: string }[] = [];
+  let people: Person[] = [];
   let links = new Map<number, string[]>();
   let dragging: { x: number; y: number; fx: number; fy: number } | null = null;
+  let showHidden = false;
 
   const [loaded, profs] = await Promise.all([
     queryChampions(),
-    sb.from("profiles").select("id, display_name").order("display_name"),
+    sb.from("profiles").select("id, display_name, trophy_hidden").order("display_name"),
   ]);
   if (!loaded) {
     el.innerHTML = errorBox(new AppError("El salón todavía no está disponible en la base."));
@@ -60,7 +63,11 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     return;
   }
   rows = loaded;
-  people = (profs.data ?? []) as { id: string; display_name: string }[];
+  people = ((profs.data ?? []) as { id: string; display_name: string; trophy_hidden?: boolean }[]).map((person) => ({
+    id: person.id,
+    display_name: person.display_name,
+    trophy_hidden: Boolean(person.trophy_hidden),
+  }));
   links = new Map();
   const syncLinks = async () => {
     const fresh = await sb.from("champion_links").select("year, user_id");
@@ -75,8 +82,21 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   };
   await syncLinks();
 
+  const snapshotDraft = () => {
+    draftYear = $<HTMLInputElement>("#hall-year")?.value ?? draftYear;
+    draftName = $<HTMLInputElement>("#hall-name")?.value ?? draftName;
+    draftTeam = $<HTMLInputElement>("#hall-team")?.value ?? draftTeam;
+    draftPoints = $<HTMLInputElement>("#hall-points")?.value ?? draftPoints;
+    draftPos = $<HTMLInputElement>("#hall-pos")?.value ?? draftPos;
+    draftUsers = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
+  };
+
   const paint = () => {
     const src = preview ?? (editing ? championPhoto(editing.photo_path) : null);
+    const visiblePeople = people.filter((person) => !person.trophy_hidden || draftUsers.includes(person.id));
+    const hiddenPeople = people.filter((person) => person.trophy_hidden && !draftUsers.includes(person.id));
+    const linkRow = (person: Person) =>
+      `<div class="link-row"><label class="check"><input type="checkbox" name="trophy-user" value="${esc(person.id)}" ${draftUsers.includes(person.id) ? "checked" : ""}>${drawnCheck}${esc(person.display_name)}</label><button class="btn btn-sm" type="button" data-trophy-hide="${esc(person.id)}" data-on="${person.trophy_hidden ? "0" : "1"}">${person.trophy_hidden ? "Mostrar" : "Ocultar"}</button></div>`;
     el.innerHTML = `<div class="grid-2">
       <form class="panel form-grid" id="hall-form" novalidate>
         <div class="panel-head"><div><span class="eyebrow">Salón de la fama</span><h2>${editing ? `Editar ${editing.year}` : "Nuevo trofeo"}</h2></div></div>
@@ -98,8 +118,15 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         </div>
         <label class="field"><span>Posición final</span><input type="number" id="hall-pos" min="1" step="1" value="${esc(draftPos)}" placeholder="Opcional"></label>
         <fieldset class="field trophy-links"><legend>Cuentas que reciben este trofeo</legend>
-          ${people.length ? `<div class="link-list">${people.map((person) => `<label class="check"><input type="checkbox" name="trophy-user" value="${esc(person.id)}" ${draftUsers.includes(person.id) ? "checked" : ""}>${drawnCheck}${esc(person.display_name)}</label>`).join("")}</div>` : `<p class="muted">No hay cuentas para vincular.</p>`}
-          <small>Elegí una o más si el título fue compartido. Al guardar, el trofeo se publica en todo el sitio. Repetir el mismo año no suma otro campeonato.</small>
+          ${visiblePeople.length ? `<div class="link-list">${visiblePeople.map(linkRow).join("")}</div>` : `<p class="muted">${people.length ? "Todas las cuentas de esta lista están ocultas." : "No hay cuentas para vincular."}</p>`}
+          ${
+            hiddenPeople.length
+              ? `<div class="hidden-links"><button class="btn btn-sm" type="button" id="toggle-hidden">${showHidden ? "Cerrar cuentas ocultas" : `Cuentas ocultas (${hiddenPeople.length})`}</button>${
+                  showHidden ? `<div class="link-list">${hiddenPeople.map(linkRow).join("")}</div>` : ""
+                }</div>`
+              : ""
+          }
+          <small>Elegí una o más si el título fue compartido. Ocultar saca de esta lista las cuentas de prueba; no borra la cuenta ni un trofeo ya asignado. Al guardar, el trofeo se publica en todo el sitio. Repetir el mismo año no suma otro campeonato.</small>
         </fieldset>
         <div id="hall-msg"></div>
         <div class="form-actions">
@@ -165,6 +192,17 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]').forEach((box) =>
       box.addEventListener("change", () => {
         draftUsers = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
+      }),
+    );
+    $("#toggle-hidden")?.addEventListener("click", () => {
+      snapshotDraft();
+      showHidden = !showHidden;
+      paint();
+    });
+    el.querySelectorAll<HTMLButtonElement>("[data-trophy-hide]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        snapshotDraft();
+        void setHidden(btn.dataset.trophyHide ?? "", btn.dataset.on === "1", btn);
       }),
     );
     $<HTMLInputElement>("#hall-file")!.addEventListener("change", (event) => {
@@ -291,6 +329,24 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
       paint();
     } catch (error) {
       msg.innerHTML = errorBox(error);
+      setBusy(btn, false);
+    }
+  };
+
+  const setHidden = async (id: string, on: boolean, btn: HTMLButtonElement) => {
+    const msg = $("#hall-msg");
+    const person = people.find((item) => item.id === id);
+    if (!person) return;
+    if (msg) msg.innerHTML = "";
+    setBusy(btn, true, on ? "Ocultando…" : "Mostrando…");
+    try {
+      must(await sb.rpc("set_trophy_hidden", { p_user: id, p_on: on }));
+      person.trophy_hidden = on;
+      if (on && !draftUsers.includes(id)) showHidden = true;
+      toast(on ? `${person.display_name} quedó oculta de esta lista.` : `${person.display_name} volvió a la lista.`);
+      paint();
+    } catch (error) {
+      if (msg) msg.innerHTML = errorBox(error);
       setBusy(btn, false);
     }
   };

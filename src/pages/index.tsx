@@ -229,7 +229,7 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
               )}
             </div>
           </div>
-          <div className="panel">
+          <div className="panel hero-panel">
             <span className="eyebrow">Cierre de inscripciones · Hora ARG</span>
             <Countdown target={closeAt(d)} />
             <p className="muted" style={{ fontSize: 13 }}>

@@ -3,7 +3,7 @@ import { seasonStories } from "../lib/news-build";
 import type { NewsBoardRow, NewsStory, SeasonNote } from "../lib/news";
 import { notifyIdentity, seasonHref } from "../react/html";
 import { Boot, mount, useSeasonPage } from "../react/layout";
-import { Avatar, Empty, ErrorBox, Ident, PageHead, SealedBanner } from "../react/ui";
+import { Avatar, Empty, ErrorBox, Ident, Loading, PageHead, SealedBanner } from "../react/ui";
 
 function Dossier({ notes }: { notes: SeasonNote[] }) {
   if (!notes.length) return null;
@@ -148,7 +148,7 @@ function NoticiasPage() {
   });
   const head = <PageHead eyebrow="F1 PRODE NEWS" title="El diario del paddock" subtitle="Crónicas de la tabla. El tono puede gritar; los números, no." />;
   if (error) return <ErrorBox error={error} />;
-  if (!data) return null;
+  if (!data) return <Loading label="Cargando el diario…" />;
   if (!data.season || !data.d) {
     return (
       <>

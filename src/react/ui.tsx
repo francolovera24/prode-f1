@@ -64,6 +64,14 @@ export function Empty({ ico, title, desc }: { ico: keyof typeof icon; title: str
   );
 }
 
+export function Loading({ label }: { label: string }) {
+  return (
+    <div className="empty" role="status" aria-live="polite">
+      <h3>{label}</h3>
+    </div>
+  );
+}
+
 export function ErrorBox({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : String(error);
   const details = error instanceof AppError ? error.details : [];

@@ -18,6 +18,7 @@ alter table public.profiles add column if not exists chart_color text not null d
 alter table public.profiles add column if not exists race_number int;
 alter table public.profiles add column if not exists role text not null default 'user';
 alter table public.profiles add column if not exists theme text not null default 'dark';
+alter table public.profiles add column if not exists trophy_hidden boolean not null default false;
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'user'));
 alter table public.profiles drop constraint if exists profiles_theme_check;
@@ -463,6 +464,27 @@ $$;
 
 revoke all on function public.set_conceal_finale(int, boolean) from public, anon;
 grant execute on function public.set_conceal_finale(int, boolean) to authenticated, service_role;
+
+-- El administrador saca cuentas de prueba de la lista para asignar trofeos. El resto del sitio no cambia.
+create or replace function public.set_trophy_hidden(p_user uuid, p_on boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Solo el administrador puede ocultar cuentas de la lista de trofeos.';
+  end if;
+  update public.profiles set trophy_hidden = coalesce(p_on, false) where id = p_user;
+  if not found then
+    raise exception 'Esa cuenta no existe.';
+  end if;
+end;
+$$;
+
+revoke all on function public.set_trophy_hidden(uuid, boolean) from public, anon;
+grant execute on function public.set_trophy_hidden(uuid, boolean) to authenticated, service_role;
 
 -- ============ Fotos de perfil (Storage) ============
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

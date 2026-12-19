@@ -3,7 +3,7 @@ import { getSeason, loadSeason, personColour, sealPublic, type ProdeRow } from "
 import { downloadCsv } from "../lib/ui";
 import { notifyIdentity, seasonHref } from "../react/html";
 import { Boot, mount, useSeasonPage } from "../react/layout";
-import { Avatar, Empty, ErrorBox, Ident, Movement, PageHead, SealedBanner } from "../react/ui";
+import { Avatar, Empty, ErrorBox, Ident, Loading, Movement, PageHead, SealedBanner } from "../react/ui";
 
 type Tab = "general" | "pilotos" | "constructores";
 const KEY: Record<Tab, keyof ProdeRow> = { general: "total_points", pilotos: "driver_points", constructores: "team_points" };
@@ -29,7 +29,7 @@ function ClasificacionPage({ meId }: { meId?: string }) {
     return { season, d };
   });
   if (error) return <ErrorBox error={error} />;
-  if (!data) return null;
+  if (!data) return <Loading label="Cargando la clasificación…" />;
   if (!data.season || !data.d) {
     return (
       <>
