@@ -1,9 +1,11 @@
-import { lineChart } from "../lib/chart";
+import { disposeChart, paintChart } from "../lib/chart";
 import { confirmedIds, getSeason, loadSeason, personColour, type SeasonData } from "../lib/data";
 import { currentProfile } from "../lib/layout";
 import { crownedYear, identHtml, registerCrown, titleYears, wireTrophies } from "../lib/marks";
 import { configured } from "../lib/sb";
 import { $, avatar, empty, errorBox, esc } from "../lib/ui";
+import { createRoot } from "react-dom/client";
+import { useEffect } from "react";
 import { historySeries } from "../lib/widgets";
 
 const SEGMENT_MS = 1100;
@@ -67,13 +69,7 @@ function slides(d: SeasonData, admin: boolean): string[] {
 }
 
 async function main() {
-  const app = $("#app")!;
-  if (!configured) {
-    app.innerHTML = errorBox(new Error("Falta configurar Supabase en assets/config.js."));
-    return;
-  }
-  app.innerHTML = `<div class="gala carbon-grid"><a class="btn btn-sm exit" href="index.html">Salir</a><div class="stage" id="stage"></div>
-    <div class="bar-bottom"><button class="btn btn-sm" id="prev">Anterior</button><div class="dots" id="dots"></div><button class="btn btn-sm btn-gold" id="next">Siguiente</button></div></div>`;
+  if (!configured) return;
   try {
     const season = await getSeason();
     if (!season) {
@@ -103,9 +99,12 @@ async function main() {
     const drawChart = () => {
       const el = $("#race-chart");
       if (!el) return;
-      el.innerHTML = h.labels.length
-        ? lineChart({ labels: h.labels, titles: h.titles, series: h.series, mode: "position", upto: frame })
-        : empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.");
+      if (!h.labels.length) {
+        disposeChart(el);
+        el.innerHTML = empty("chart", "Todavía no hay fechas procesadas", "El gráfico se construye con los resultados reales almacenados después de cada Gran Premio.");
+        return;
+      }
+      paintChart(el, { labels: h.labels, titles: h.titles, series: h.series, mode: "position", upto: frame, animate: false });
     };
     const stop = () => clearTimeout(raf);
     const animate = (now = performance.now()) => {
@@ -210,4 +209,31 @@ async function main() {
   }
 }
 
-main();
+function GalaApp() {
+  useEffect(() => {
+    void main();
+  }, []);
+  if (!configured) {
+    return <div dangerouslySetInnerHTML={{ __html: errorBox(new Error("Falta configurar Supabase en assets/config.js.")) }} />;
+  }
+  return (
+    <div className="gala carbon-grid">
+      <a className="btn btn-sm exit" href="index.html">
+        Salir
+      </a>
+      <div className="stage" id="stage" />
+      <div className="bar-bottom">
+        <button className="btn btn-sm" id="prev">
+          Anterior
+        </button>
+        <div className="dots" id="dots" />
+        <button className="btn btn-sm btn-gold" id="next">
+          Siguiente
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const app = document.getElementById("app");
+if (app) createRoot(app).render(<GalaApp />);

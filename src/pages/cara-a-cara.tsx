@@ -1,12 +1,13 @@
 import type { Series } from "../lib/chart";
 import { lineChart } from "../lib/chart";
-import { confirmedIds, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type HistoryRow, type SeasonData } from "../lib/data";
+import { confirmedIds, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type HistoryRow, type Profile, type SeasonData } from "../lib/data";
 import { asRanking, compareCategory, type CategoryCompare, type ComparedRow, type ComparedSide } from "../lib/h2h";
 import { crestMark, flagMark } from "../lib/identity";
 import { chartLook, identHtml } from "../lib/marks";
 import { icon } from "../lib/icons";
-import { boot } from "../lib/layout";
 import { $, avatar, empty, esc, pageHead, sealedBanner } from "../lib/ui";
+import { DomPage } from "../react/dom-page";
+import { Boot, mount } from "../react/layout";
 
 type Tab = "driver" | "team";
 type ChartMode = "position" | "points" | "delta";
@@ -15,7 +16,7 @@ const safeColor = (c: string) => (/^#[0-9A-Fa-f]{6}$/.test(c) ? c : "#8A8F98");
 const fmtDiff = (n: number) => (n > 0 ? `+${n}` : String(n));
 const shown = (n: number | null) => (n == null ? "—" : String(n));
 
-boot("cara-a-cara", async ({ me, main }) => {
+async function page(me: Profile | null, main: HTMLElement) {
   const season = await getSeason();
   if (!season) {
     main.innerHTML = pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.") + empty("users", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, el cara a cara va a aparecer acá.");
@@ -123,7 +124,13 @@ boot("cara-a-cara", async ({ me, main }) => {
     else p.set("r", String(round));
     history.replaceState(null, "", `${location.pathname}?${p}`);
   }
-});
+}
+
+mount(
+  <Boot active="cara-a-cara">
+    {(me) => <DomPage run={(main) => page(me, main)} />}
+  </Boot>,
+);
 
 function orderIds(d: SeasonData): string[] {
   const rank = new Map(d.prode.map((r) => [r.user_id, r.position]));

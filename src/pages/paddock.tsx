@@ -2,9 +2,10 @@ import { confirmedIds, driverLabel, getSeason, isOpen, loadPaddock, loadSeason, 
 import { crestMark, flagMark } from "../lib/identity";
 import { identHtml } from "../lib/marks";
 import { icon } from "../lib/icons";
-import { boot } from "../lib/layout";
 import { buildPaddock, heatColor, mostDivisive, spotlight, type AgainstCall, type EntityConsensus, type Gap, type GroupCall, type PadCategory, type PadField, type RealityRow } from "../lib/paddock";
 import { $, avatar, chip, empty, esc, pageHead } from "../lib/ui";
+import { DomPage } from "../react/dom-page";
+import { Boot, mount } from "../react/layout";
 
 type Kind = "all" | PadField;
 
@@ -20,7 +21,7 @@ const HELP: Record<string, string> = {
   reality: "Compara la predicción colectiva con la clasificación real. Si la temporada no está cerrada, el resultado es provisorio y cambia después de cada Gran Premio.",
 };
 
-boot("paddock", async ({ main }) => {
+async function page(main: HTMLElement) {
   const season = await getSeason();
   const head = pageHead("El Paddock", "Consenso y predicciones", "Qué eligió el grupo, dónde coinciden y quién se animó a ir por otro lado.");
   if (!season) {
@@ -451,7 +452,13 @@ boot("paddock", async ({ main }) => {
   function tabs(): string {
     return `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="drivers" aria-selected="${tab === "drivers"}">Pilotos</button><button type="button" role="tab" data-tab="teams" aria-selected="${tab === "teams"}">Constructores</button></div>`;
   }
-});
+}
+
+mount(
+  <Boot active="paddock">
+    {() => <DomPage run={page} />}
+  </Boot>,
+);
 
 function actualMap(d: SeasonData, kind: "driver" | "team"): Record<string, { position: number; wins: number }> {
   const out: Record<string, { position: number; wins: number }> = {};

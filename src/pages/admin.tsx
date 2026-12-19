@@ -1,6 +1,7 @@
-import { clearSeasonCache, colourOf, getSeason, loadSeason, type Season, type SeasonData } from "../lib/data";
+import { clearSeasonCache, colourOf, getSeason, loadSeason, type Profile, type Season, type SeasonData } from "../lib/data";
 import { crestMark, flagMark } from "../lib/identity";
-import { boot } from "../lib/layout";
+import { DomPage } from "../react/dom-page";
+import { Boot, mount } from "../react/layout";
 import { call, must, sb } from "../lib/sb";
 import { $, $$, chip, drawnCheck, empty, errorBox, esc, fmtDateTime, fromLocalInput, pageHead, setBusy, toLocalInput, toast } from "../lib/ui";
 import { hallAdmin } from "../lib/hall-admin";
@@ -81,7 +82,7 @@ const panel = (eyebrow: string, title: string, body: string) =>
 
 const field = (label: string, input: string, hint = "") => `<label class="field"><span>${esc(label)}</span>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</label>`;
 
-boot("admin", async ({ me, main }) => {
+async function page(me: Profile | null, main: HTMLElement) {
   if (me!.role !== "admin") {
     main.innerHTML = `<div class="panel">${empty("lock", "Acceso restringido", "Este panel es exclusivo del administrador del prode.")}</div>`;
     return;
@@ -553,4 +554,10 @@ boot("admin", async ({ me, main }) => {
   }
 
   render();
-}, { requireAuth: true });
+}
+
+mount(
+  <Boot active="admin" requireAuth>
+    {(me) => <DomPage run={(main) => page(me, main)} />}
+  </Boot>,
+);

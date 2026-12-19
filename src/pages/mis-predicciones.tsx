@@ -7,10 +7,11 @@ import {
   type Ranking,
   type ValidationContext,
 } from "../../supabase/functions/_shared/scoring.ts";
-import { closeAt, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, teamColour, validRaces, type SeasonData } from "../lib/data";
+import { closeAt, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, teamColour, validRaces, type Profile, type SeasonData } from "../lib/data";
 import { crestMark, flagMark } from "../lib/identity";
 import { icon } from "../lib/icons";
-import { boot } from "../lib/layout";
+import { DomPage } from "../react/dom-page";
+import { Boot, mount } from "../react/layout";
 import { AppError, call, must, sb } from "../lib/sb";
 import { $, $$, chip, countdown, empty, errorBox, esc, fmtDateTime, pageHead, setBusy, toast } from "../lib/ui";
 
@@ -32,9 +33,7 @@ function normalize(r: Ranking | undefined, ids: string[]): Ranking {
   return { order, wins, x2: r?.x2 && valid.has(r.x2) ? r.x2 : null };
 }
 
-boot(
-  "mis-predicciones",
-  async ({ me, main }) => {
+async function page(me: Profile | null, main: HTMLElement) {
     const user = me!;
     const season = await getSeason();
     if (!season) {
@@ -486,6 +485,10 @@ boot(
     }
 
     renderAll();
-  },
-  { requireAuth: true },
+}
+
+mount(
+  <Boot active="mis-predicciones" requireAuth>
+    {(me) => <DomPage run={(main) => page(me, main)} />}
+  </Boot>,
 );

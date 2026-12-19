@@ -79,10 +79,11 @@ function copyStatic() {
 
 const serve = process.argv.includes("--serve");
 const options = {
-  entryPoints: PAGES.map(([file]) => `src/pages/${file}.ts`),
+  entryPoints: PAGES.map(([file]) => `src/pages/${file}.tsx`),
   outdir: "dist/assets/js",
   bundle: true,
   format: "iife",
+  jsx: "automatic",
   target: "es2020",
   minify: !serve,
   sourcemap: serve,
