@@ -1,10 +1,9 @@
 import { rankingRows, type Ranking } from "../../supabase/functions/_shared/scoring.ts";
-import { driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type SeasonData } from "../lib/data";
+import { driverLabel, getSeason, isOpen, loadH2H, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type SeasonData } from "../lib/data";
 import { isDefending, palmaresHtml } from "../lib/marks";
 import { Html, notifyIdentity } from "../react/html";
 import { Boot, mount, useSeasonPage } from "../react/layout";
 import { Avatar, Chip, Crest, Empty, ErrorBox, Flag, Ident, SealedBanner } from "../react/ui";
-import { icon } from "../lib/icons";
 
 function PredictionColumn({ d, title, r, kind }: { d: SeasonData; title: string; r: Ranking; kind: "driver" | "team" }) {
   const real = new Map(d.standings.filter((s) => s.kind === kind).map((s) => [s.entry, s]));
@@ -52,15 +51,18 @@ function PredictionColumn({ d, title, r, kind }: { d: SeasonData; title: string;
   );
 }
 
-function ParticipantePage({ meRole }: { meRole?: string }) {
+function ParticipantePage({ meId, meRole }: { meId?: string; meRole?: string }) {
   const userId = new URLSearchParams(location.search).get("user") ?? "";
   const { data, error } = useSeasonPage(async () => {
     const season = await getSeason();
     if (!season) return { season: null, d: null, pred: null };
     const d = sealPublic(await loadSeason(season));
     notifyIdentity();
-    const open = isOpen(d);
-    if (open && meRole !== "admin") return { season, d, pred: null };
+    const ownOrAdmin = meRole === "admin" || meId === userId;
+    if (isOpen(d) && !ownOrAdmin) {
+      const published = (await loadH2H(season.year)).find((row) => row.user_id === userId);
+      return { season, d, pred: published ?? null };
+    }
     const [pred] = await loadPredictions(season.year, userId);
     return { season, d, pred: pred ?? null };
   });
@@ -79,9 +81,7 @@ function ParticipantePage({ meRole }: { meRole?: string }) {
   const hist = d.history.filter((h) => h.user_id === userId).sort((a, b) => b.round - a.round);
   const best = hist.length ? Math.min(...hist.map((h) => h.position)) : null;
   const leader = hist.filter((h) => h.position === 1).length;
-  const open = isOpen(d);
   const enrolled = d.enrollments.some((e) => e.user_id === userId);
-  const locked = open && meRole !== "admin";
   return (
     <>
       {d.sealed ? <SealedBanner /> : null}
@@ -137,12 +137,7 @@ function ParticipantePage({ meRole }: { meRole?: string }) {
             <h2>Predicciones</h2>
           </div>
         </div>
-        {locked ? (
-          <div className="lock-card">
-            <Html html={icon.lock} />
-            <p>Las predicciones se publican cuando cierran las inscripciones.</p>
-          </div>
-        ) : pred ? (
+        {pred ? (
           <div className="summary-cols">
             <PredictionColumn d={d} title="Pilotos" r={pred.drivers} kind="driver" />
             <PredictionColumn d={d} title="Constructores" r={pred.teams} kind="team" />
@@ -186,6 +181,6 @@ function ParticipantePage({ meRole }: { meRole?: string }) {
 
 mount(
   <Boot active="participante">
-    {(me) => <ParticipantePage meRole={me?.role} />}
+    {(me) => <ParticipantePage meId={me?.id} meRole={me?.role} />}
   </Boot>,
 );

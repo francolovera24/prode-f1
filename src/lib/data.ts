@@ -345,6 +345,11 @@ export async function loadPaddock(year: number): Promise<{ user_id: string; driv
   return must(await sb.rpc("paddock_board", { p_season: year })) as { user_id: string; drivers: Prediction["drivers"]; teams: Prediction["teams"] }[];
 }
 
+/** Predicciones confirmadas para el cara a cara, también con las inscripciones abiertas. */
+export async function loadH2H(year: number): Promise<{ user_id: string; drivers: Prediction["drivers"]; teams: Prediction["teams"] }[]> {
+  return must(await sb.rpc("h2h_board", { p_season: year })) as { user_id: string; drivers: Prediction["drivers"]; teams: Prediction["teams"] }[];
+}
+
 // ---------- Reglas de la temporada (mismo criterio que season_open en la base) ----------
 
 export const validRaces = (races: Race[]) => races.filter((r) => r.status !== "cancelada");

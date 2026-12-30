@@ -202,8 +202,7 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
   const chart = historySeries(d, 6);
   return (
     <>
-      <section className="hero carbon-grid">
-        <div className="speed speed-lines" />
+      <section className="hero">
         <div className="container inner">
           <div>
             <Chip text={badge.label} kind={badge.kind} dot />
@@ -238,7 +237,7 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           </div>
         </div>
       </section>
-      <div className="container">
+      <div className="container home">
         <div className="metrics">
           <div className="metric">
             <span className="eyebrow">Inscriptos</span>
@@ -262,8 +261,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Calendario</span>
                 <h2>Próximo Gran Premio</h2>
+                <span className="home-label">Calendario</span>
               </div>
               <a className="more" href={seasonHref("resultados.html")}>
                 F1 Real →
@@ -274,8 +273,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Prode</span>
                 <h2>Podio actual</h2>
+                <span className="home-label">Prode</span>
               </div>
               <a className="more" href={seasonHref("clasificacion.html")}>
                 Tabla completa →
@@ -288,8 +287,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <section className="block panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Fecha a fecha</span>
                 <h2>Evolución del prode</h2>
+                <span className="home-label">Fecha a fecha</span>
               </div>
               <a className="more" href={seasonHref("noticias.html")}>
                 Diario →
@@ -305,8 +304,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Cómo se juega</span>
                 <h2>Reglamento</h2>
+                <span className="home-label">Cómo se juega</span>
               </div>
               <a className="more" href={seasonHref("reglamento.html")}>
                 Ver reglas →
@@ -317,8 +316,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Campeonato oficial</span>
                 <h2>F1 Real</h2>
+                <span className="home-label">Campeonato oficial</span>
               </div>
               <a className="more" href={seasonHref("resultados.html")}>
                 Ver resultados →
@@ -331,8 +330,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Ediciones anteriores</span>
                 <h2>Historial</h2>
+                <span className="home-label">Ediciones anteriores</span>
               </div>
               <a className="more" href={seasonHref("historial.html")}>
                 Salón completo →
@@ -343,8 +342,8 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
           <div className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">{confirmed} confirmados</span>
                 <h2>Protagonistas</h2>
+                <span className="home-label">{confirmed} confirmados</span>
               </div>
               <a className="more" href={seasonHref("protagonistas.html")}>
                 Ver galería →
@@ -355,9 +354,9 @@ function IndexPage({ loggedIn }: { loggedIn: boolean }) {
         </section>
         <a className="gala-teaser" href={seasonHref("gala.html")}>
           <span>
-            <span className="eyebrow">Ceremonia</span>
             <b>Modo gala</b>
-            <span className="muted">La carrera por el título, el podio y el campeón, en pantalla completa.</span>
+            <span className="home-label">Ceremonia</span>
+            <span className="muted">La gala de premiación: categorías, predicciones, podio y campeón.</span>
           </span>
           <span className="more">Abrir →</span>
         </a>

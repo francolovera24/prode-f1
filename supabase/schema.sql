@@ -441,7 +441,18 @@ language sql stable security definer set search_path = public as $$
     and not public.season_open(p_season)
 $$;
 
-grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int), public.paddock_board(int)
+-- Predicciones confirmadas para el cara a cara. Se pueden leer aunque las inscripciones sigan abiertas.
+create or replace function public.h2h_board(p_season int)
+returns table (user_id uuid, drivers jsonb, teams jsonb)
+language sql stable security definer set search_path = public as $$
+  select sp.user_id, sp.drivers, sp.teams
+  from public.season_predictions sp
+  join public.enrollments e on e.user_id = sp.user_id and e.season = sp.season
+  where sp.season = p_season
+    and e.status = 'confirmada'
+$$;
+
+grant execute on function public.is_admin(), public.season_open(int), public.season_close_at(int), public.public_enrollments(int), public.paddock_board(int), public.h2h_board(int)
   to anon, authenticated, service_role;
 
 -- El administrador cierra los puntos de las últimas carreras sin tocar el puntaje real.

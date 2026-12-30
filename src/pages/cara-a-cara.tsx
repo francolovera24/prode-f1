@@ -1,10 +1,9 @@
 import type { Series } from "../lib/chart";
 import { lineChart } from "../lib/chart";
-import { confirmedIds, driverLabel, getSeason, isOpen, loadPredictions, loadSeason, personColour, sealPublic, teamColour, type HistoryRow, type Profile, type SeasonData } from "../lib/data";
+import { confirmedIds, driverLabel, getSeason, loadH2H, loadSeason, personColour, sealPublic, teamColour, type HistoryRow, type SeasonData } from "../lib/data";
 import { asRanking, compareCategory, type CategoryCompare, type ComparedRow, type ComparedSide } from "../lib/h2h";
 import { crestMark, flagMark } from "../lib/identity";
 import { chartLook, identHtml } from "../lib/marks";
-import { icon } from "../lib/icons";
 import { $, avatar, empty, esc, pageHead, sealedBanner } from "../lib/ui";
 import { DomPage } from "../react/dom-page";
 import { Boot, mount } from "../react/layout";
@@ -16,7 +15,7 @@ const safeColor = (c: string) => (/^#[0-9A-Fa-f]{6}$/.test(c) ? c : "#8A8F98");
 const fmtDiff = (n: number) => (n > 0 ? `+${n}` : String(n));
 const shown = (n: number | null) => (n == null ? "—" : String(n));
 
-async function page(me: Profile | null, main: HTMLElement) {
+async function page(main: HTMLElement) {
   const season = await getSeason();
   if (!season) {
     main.innerHTML = pageHead("Head to head", "Cara a cara", "Dos participantes, las mismas predicciones y los puntos que las separan.") + empty("users", "Todavía no hay temporada activa", "Cuando el administrador configure la temporada, el cara a cara va a aparecer acá.");
@@ -29,11 +28,8 @@ async function page(me: Profile | null, main: HTMLElement) {
     return;
   }
 
-  const locked = isOpen(d) && me?.role !== "admin";
   const preds = new Map<string, { drivers: ReturnType<typeof asRanking>; teams: ReturnType<typeof asRanking> }>();
-  if (!locked) {
-    for (const row of await loadPredictions(season.year)) preds.set(row.user_id, { drivers: asRanking(row.drivers), teams: asRanking(row.teams) });
-  }
+  for (const row of await loadH2H(season.year)) preds.set(row.user_id, { drivers: asRanking(row.drivers), teams: asRanking(row.teams) });
 
   const params = new URLSearchParams(location.search);
   let aId = ids.includes(params.get("a") ?? "") ? params.get("a")! : ids[0];
@@ -59,8 +55,8 @@ async function page(me: Profile | null, main: HTMLElement) {
     const teams = compareCategory(preds.get(aId)?.teams, preds.get(bId)?.teams, actuals(d, "team"), d.rules);
     stage.innerHTML = `<div class="h2h" style="--a:${ca};--b:${cb}">
       ${board(d, ids, aId, bId, colour)}
-      ${tableBlock(d, tab, locked, tab === "driver" ? drivers : teams, nameOf(aId), nameOf(bId), open, identHtml(d.profiles.get(aId)), identHtml(d.profiles.get(bId)))}
-      ${summary(d, drivers, teams, nameOf(aId), nameOf(bId), locked)}
+      ${tableBlock(d, tab, tab === "driver" ? drivers : teams, nameOf(aId), nameOf(bId), open)}
+      ${summary(d, drivers, teams, nameOf(aId), nameOf(bId))}
       ${evolution(d, aId, bId, ca, cb, rounds, round, mode, nameOf)}
     </div>`;
     window.scrollTo(0, y);
@@ -128,7 +124,7 @@ async function page(me: Profile | null, main: HTMLElement) {
 
 mount(
   <Boot active="cara-a-cara">
-    {(me) => <DomPage run={(main) => page(me, main)} />}
+    {() => <DomPage run={(main) => page(main)} />}
   </Boot>,
 );
 
@@ -189,34 +185,32 @@ function track(a: number, b: number): string {
   return `<div class="h2h-track" aria-hidden="true"><i class="a" style="width:${aw.toFixed(2)}%"></i><i class="b" style="width:${(100 - aw).toFixed(2)}%"></i></div>`;
 }
 
-function tableBlock(d: SeasonData, tab: Tab, locked: boolean, cmp: CategoryCompare, nameA: string, nameB: string, open: Set<string>, markA = "", markB = ""): string {
+function tableBlock(d: SeasonData, tab: Tab, cmp: CategoryCompare, nameA: string, nameB: string, open: Set<string>): string {
   const tabs = `<div class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="driver" aria-selected="${tab === "driver"}">Pilotos</button>
     <button type="button" role="tab" data-tab="team" aria-selected="${tab === "team"}">Constructores</button>
   </div>`;
-  if (locked) {
-    return `<section class="panel h2h-block">${tabs}<div class="lock-card">${icon.lock}<p>La comparación de predicciones se publica cuando cierran las inscripciones.</p></div></section>`;
-  }
   if (!cmp.rows.length) {
     return `<section class="panel h2h-block">${tabs}${empty("flag", "Sin predicciones para comparar", "Cuando los dos tengan una predicción cargada, cada piloto y cada constructor va a aparecer en la misma fila.")}</section>`;
   }
   const noun = tab === "driver" ? "Piloto" : "Constructor";
+  const heading = tab === "driver" ? "Pilotos" : "Constructores";
   const body = cmp.rows.map((row) => renderRow(d, tab, row, nameA, nameB, open.has(`${tab}:${row.ref}`))).join("");
   return `<section class="panel h2h-block">
-    <div class="panel-head h2h-head"><div><span class="eyebrow">Misma fila, los dos pronósticos</span><h2>${noun}s</h2></div>${tabs}</div>
+    <div class="panel-head h2h-head"><div><span class="eyebrow">Misma fila, los dos pronósticos</span><h2>${heading}</h2></div>${tabs}</div>
     <p class="dim h2h-note">El verde marca quién sumó más puntos en esa fila. El gris es un empate. El X2 duplica la fila de quien lo eligió.</p>
     <div class="h2h-mobi">${cmp.rows.map((row) => mobileCard(d, tab, row, nameA, nameB, open.has(`${tab}:${row.ref}`))).join("")}</div>
     <div class="table-wrap"><table class="data h2h-table"><colgroup><col class="h2h-col-name"><col span="8"><col><col class="h2h-col-act"></colgroup><thead>
       <tr>
         <th rowspan="2">${noun}</th>
-        <th colspan="2" class="c h2h-ah">${markA || esc(clip(nameA))}</th>
+        <th colspan="2" class="c h2h-ah">${esc(clip(nameA))}</th>
         <th colspan="2" class="c">Real</th>
-        <th colspan="2" class="c h2h-bh">${markB || esc(clip(nameB))}</th>
+        <th colspan="2" class="c h2h-bh">${esc(clip(nameB))}</th>
         <th colspan="2" class="c">Puntos</th>
         <th rowspan="2" class="r">Dif</th>
         <th rowspan="2"></th>
       </tr>
-      <tr><th class="h2h-as">Pos</th><th class="h2h-as">Vict</th><th>Pos</th><th>Vict</th><th class="h2h-bs">Pos</th><th class="h2h-bs">Vict</th><th class="h2h-ah">${markA || esc(clip(nameA))}</th><th class="h2h-bh">${markB || esc(clip(nameB))}</th></tr>
+      <tr><th class="h2h-as">Pos</th><th class="h2h-as">Vict</th><th>Pos</th><th>Vict</th><th class="h2h-bs">Pos</th><th class="h2h-bs">Vict</th><th class="h2h-ah">${esc(clip(nameA))}</th><th class="h2h-bh">${esc(clip(nameB))}</th></tr>
     </thead><tbody>${body}</tbody></table></div>
   </section>`;
 }
@@ -289,9 +283,8 @@ function entryLabel(d: SeasonData, tab: Tab, ref: string): { name: string; colou
   return { name: ref, colour: safeColor(teamColour(d.teams, ref)), mark: crestMark(ref) };
 }
 
-function summary(d: SeasonData, drivers: CategoryCompare, teams: CategoryCompare, nameA: string, nameB: string, locked: boolean): string {
+function summary(d: SeasonData, drivers: CategoryCompare, teams: CategoryCompare, nameA: string, nameB: string): string {
   if (d.sealed) return `<section class="h2h-block"><div class="alert alert-gold">El puntaje del enfrentamiento está oculto junto con el resto de los puntos.</div></section>`;
-  if (locked) return "";
   const aTotal = drivers.aPoints + teams.aPoints;
   const bTotal = drivers.bPoints + teams.bPoints;
   const calls = decisive(d, drivers, teams, nameA, nameB);
