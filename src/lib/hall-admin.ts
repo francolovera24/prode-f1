@@ -54,6 +54,7 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     queryChampions(),
     sb.from("profiles").select("id, display_name, trophy_hidden").order("display_name"),
   ]);
+  if (!el.isConnected) return;
   if (!loaded) {
     el.innerHTML = errorBox(new AppError("El salón todavía no está disponible en la base."));
     return;
@@ -81,17 +82,19 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     links = next;
   };
   await syncLinks();
+  if (!el.isConnected) return;
 
   const snapshotDraft = () => {
-    draftYear = $<HTMLInputElement>("#hall-year")?.value ?? draftYear;
-    draftName = $<HTMLInputElement>("#hall-name")?.value ?? draftName;
-    draftTeam = $<HTMLInputElement>("#hall-team")?.value ?? draftTeam;
-    draftPoints = $<HTMLInputElement>("#hall-points")?.value ?? draftPoints;
-    draftPos = $<HTMLInputElement>("#hall-pos")?.value ?? draftPos;
+    draftYear = $<HTMLInputElement>("#hall-year", el)?.value ?? draftYear;
+    draftName = $<HTMLInputElement>("#hall-name", el)?.value ?? draftName;
+    draftTeam = $<HTMLInputElement>("#hall-team", el)?.value ?? draftTeam;
+    draftPoints = $<HTMLInputElement>("#hall-points", el)?.value ?? draftPoints;
+    draftPos = $<HTMLInputElement>("#hall-pos", el)?.value ?? draftPos;
     draftUsers = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
   };
 
   const paint = () => {
+    if (!el.isConnected) return;
     const src = preview ?? (editing ? championPhoto(editing.photo_path) : null);
     const visiblePeople = people.filter((person) => !person.trophy_hidden || draftUsers.includes(person.id));
     const hiddenPeople = people.filter((person) => person.trophy_hidden && !draftUsers.includes(person.id));
@@ -150,7 +153,8 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
       </div>
     </div>`;
 
-    const frame = $<HTMLElement>("#crop-frame")!;
+    const frame = $<HTMLElement>("#crop-frame", el);
+    if (!frame) return;
     frame.addEventListener("pointerdown", (event) => {
       if (!src) return;
       dragging = { x: event.clientX, y: event.clientY, fx: focusX, fy: focusY };
@@ -169,24 +173,24 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
     };
     frame.addEventListener("pointerup", stop);
     frame.addEventListener("pointercancel", stop);
-    $<HTMLInputElement>("#crop-zoom")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#crop-zoom", el)?.addEventListener("input", (event) => {
       zoom = Number((event.target as HTMLInputElement).value);
       const photo = frame.querySelector(".fame-photo") as HTMLElement;
       photo.setAttribute("style", frameStyle({ focus_x: focusX, focus_y: focusY, zoom }));
     });
-    $<HTMLInputElement>("#hall-year")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#hall-year", el)?.addEventListener("input", (event) => {
       draftYear = (event.target as HTMLInputElement).value;
     });
-    $<HTMLInputElement>("#hall-name")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#hall-name", el)?.addEventListener("input", (event) => {
       draftName = (event.target as HTMLInputElement).value;
     });
-    $<HTMLInputElement>("#hall-team")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#hall-team", el)?.addEventListener("input", (event) => {
       draftTeam = (event.target as HTMLInputElement).value;
     });
-    $<HTMLInputElement>("#hall-points")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#hall-points", el)?.addEventListener("input", (event) => {
       draftPoints = (event.target as HTMLInputElement).value;
     });
-    $<HTMLInputElement>("#hall-pos")!.addEventListener("input", (event) => {
+    $<HTMLInputElement>("#hall-pos", el)?.addEventListener("input", (event) => {
       draftPos = (event.target as HTMLInputElement).value;
     });
     el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]').forEach((box) =>
@@ -194,7 +198,7 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         draftUsers = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
       }),
     );
-    $("#toggle-hidden")?.addEventListener("click", () => {
+    $("#toggle-hidden", el)?.addEventListener("click", () => {
       snapshotDraft();
       showHidden = !showHidden;
       paint();
@@ -205,11 +209,12 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
         void setHidden(btn.dataset.trophyHide ?? "", btn.dataset.on === "1", btn);
       }),
     );
-    $<HTMLInputElement>("#hall-file")!.addEventListener("change", (event) => {
+    $<HTMLInputElement>("#hall-file", el)?.addEventListener("change", (event) => {
       const next = (event.target as HTMLInputElement).files?.[0] ?? null;
       if (!next) return;
       if (!next.type.startsWith("image/")) {
-        $("#hall-msg")!.innerHTML = errorBox(new AppError("Elegí un archivo de imagen."));
+        const msg = $("#hall-msg", el);
+        if (msg) msg.innerHTML = errorBox(new AppError("Elegí un archivo de imagen."));
         return;
       }
       if (preview) URL.revokeObjectURL(preview);
@@ -220,11 +225,11 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
       zoom = 1;
       paint();
     });
-    $<HTMLFormElement>("#hall-form")!.addEventListener("submit", (event) => {
+    $<HTMLFormElement>("#hall-form", el)?.addEventListener("submit", (event) => {
       event.preventDefault();
       void save();
     });
-    $("#hall-cancel")?.addEventListener("click", () => {
+    $("#hall-cancel", el)?.addEventListener("click", () => {
       clearDraft();
       paint();
     });
@@ -273,14 +278,15 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   };
 
   const save = async () => {
-    const btn = $<HTMLButtonElement>("#hall-form button[type=submit]");
-    const msg = $("#hall-msg")!;
+    const btn = $<HTMLButtonElement>("#hall-form button[type=submit]", el);
+    const msg = $("#hall-msg", el);
+    if (!msg) return;
     msg.innerHTML = "";
-      const year = Number($<HTMLInputElement>("#hall-year")!.value);
-      const champion = $<HTMLInputElement>("#hall-name")!.value.trim();
-      const teamName = $<HTMLInputElement>("#hall-team")!.value.trim() || null;
-      const pointsRaw = $<HTMLInputElement>("#hall-points")!.value.trim();
-      const posRaw = $<HTMLInputElement>("#hall-pos")!.value.trim();
+      const year = Number($<HTMLInputElement>("#hall-year", el)?.value ?? "");
+      const champion = $<HTMLInputElement>("#hall-name", el)?.value.trim() ?? "";
+      const teamName = $<HTMLInputElement>("#hall-team", el)?.value.trim() || null;
+      const pointsRaw = $<HTMLInputElement>("#hall-points", el)?.value.trim() ?? "";
+      const posRaw = $<HTMLInputElement>("#hall-pos", el)?.value.trim() ?? "";
       const userIds = [...el.querySelectorAll<HTMLInputElement>('input[name="trophy-user"]:checked')].map((item) => item.value);
       try {
         if (!Number.isInteger(year) || year < 1990 || year > 2100) throw new AppError("El año tiene que estar entre 1990 y 2100.");
@@ -334,7 +340,7 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   };
 
   const setHidden = async (id: string, on: boolean, btn: HTMLButtonElement) => {
-    const msg = $("#hall-msg");
+    const msg = $("#hall-msg", el);
     const person = people.find((item) => item.id === id);
     if (!person) return;
     if (msg) msg.innerHTML = "";
@@ -352,7 +358,7 @@ export async function hallAdmin(el: HTMLElement): Promise<void> {
   };
 
   const remove = async (row: HallChampion) => {
-    const msg = $("#hall-msg");
+    const msg = $("#hall-msg", el);
     try {
       const gone = must(await sb.from("hall_champions").delete().eq("year", row.year).select("year")) as { year: number }[];
       if (!gone.length) throw new AppError("No se pudo eliminar. Solo un administrador puede modificar el salón.");

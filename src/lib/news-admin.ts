@@ -18,9 +18,11 @@ export async function newsDesk(el: HTMLElement, d: SeasonData): Promise<void> {
     el.innerHTML = errorBox(e);
     return;
   }
+  if (!el.isConnected) return;
   paint();
 
   function paint() {
+    if (!el.isConnected) return;
     el.innerHTML = `<section class="panel news-desk">
       <div class="pad-head"><div><span class="eyebrow">F1 PRODE NEWS</span><h2>Redacción</h2></div></div>
       <p class="dim">El modo cambia el tono, no la tabla. Equilibrado es el predeterminado. Una nota editada a mano se mantiene hasta que la descartes o regeneres el diario.</p>

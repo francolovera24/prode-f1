@@ -98,16 +98,22 @@ async function page(me: Profile | null, main: HTMLElement) {
 
   /** Corre una acción del admin con feedback en el botón y en pantalla */
   const act = async (btn: HTMLButtonElement | null, msgSel: string, fn: () => Promise<unknown>, ok: string) => {
-    const msg = $(msgSel);
-    if (msg) msg.innerHTML = "";
-    setBusy(btn, true, "Procesando…");
     try {
-      await fn();
-      toast(ok);
-      await refresh();
+      const msg = $(msgSel, main);
+      if (msg) msg.innerHTML = "";
+      setBusy(btn, true, "Procesando…");
+      try {
+        await fn();
+        toast(ok);
+        await refresh();
+      } catch (e) {
+        const box = $(msgSel, main);
+        if (box) box.innerHTML = errorBox(e);
+        else toast(e instanceof Error ? e.message : String(e), true);
+        setBusy(btn, false);
+      }
     } catch (e) {
-      if ($(msgSel)) $(msgSel)!.innerHTML = errorBox(e);
-      else toast(e instanceof Error ? e.message : String(e), true);
+      toast(e instanceof Error ? e.message : String(e), true);
       setBusy(btn, false);
     }
   };
@@ -125,16 +131,19 @@ async function page(me: Profile | null, main: HTMLElement) {
         return `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${badge}</button>`;
       }).join("")}</div>
       <div id="tab"></div>`;
-    $$<HTMLButtonElement>("[data-tab]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-tab]", main).forEach((b) =>
       b.addEventListener("click", () => {
         tab = b.dataset.tab as Tab;
         history.replaceState(null, "", `#${tab}`);
         render();
       }),
     );
-    const el = $("#tab")!;
+    const el = $("#tab", main);
+    if (!el) return;
     if (tab === "historial") {
-      void hallAdmin(el);
+      void hallAdmin(el).catch((e) => {
+        if (el.isConnected) el.innerHTML = errorBox(e);
+      });
       return;
     }
     if (tab === "diario") {
@@ -142,7 +151,9 @@ async function page(me: Profile | null, main: HTMLElement) {
         el.innerHTML = `<div class="panel">${empty("calendar", "Todavía no hay temporada activa", "Creá una temporada en la pestaña Temporada y marcala como activa.")}</div>`;
         return;
       }
-      void newsDesk(el, d);
+      void newsDesk(el, d).catch((e) => {
+        if (el.isConnected) el.innerHTML = errorBox(e);
+      });
       return;
     }
     if (!d && tab !== "temporada") {
@@ -175,7 +186,7 @@ async function page(me: Profile | null, main: HTMLElement) {
           <dt>Victorias equipos</dt><dd>${r.enforce_team_wins ? "igual a la suma de sus pilotos" : "libres"}</dd></dl>`)}
       </section>
       <div class="alert" style="margin-top:16px">La sincronización con OpenF1 está programada con pg_cron: cada 3 horas viernes, sábados y domingos, y una vez por día el resto de la semana. También podés correrla a mano desde la pestaña Sincronización.</div>`;
-    $("#go-requests")?.addEventListener("click", (e) => {
+    $("#go-requests", el)?.addEventListener("click", (e) => {
       e.preventDefault();
       tab = "participantes";
       history.replaceState(null, "", "#participantes");
@@ -209,8 +220,9 @@ async function page(me: Profile | null, main: HTMLElement) {
         .map((x) => `<div class="list-row"><div class="grow"><b>${esc(x.name)}</b><small>${x.year} · ${STATUS_LABEL[x.status]}</small></div>${x.is_active ? chip("Activa", "chip-green") : `<a class="btn btn-sm" href="admin.html?temporada=${x.year}#temporada">Gestionar</a>`}</div>`)
         .join("")}</div>` : empty("calendar", "Sin temporadas", "Creá la primera con el formulario."))}
     </div>`;
-    const form = $<HTMLFormElement>("#season-form")!;
-    $("#new-season")?.addEventListener("click", () => {
+    const form = $<HTMLFormElement>("#season-form", el);
+    if (!form) return;
+    $("#new-season", el)?.addEventListener("click", () => {
       s.d = null;
       temporada(el, null);
     });
@@ -255,7 +267,8 @@ async function page(me: Profile | null, main: HTMLElement) {
       <div id="rules-msg"></div>
       ${locked ? "" : `<div class="form-actions"><button class="btn btn-primary" type="submit">Guardar reglamento</button></div>`}
     </form>`);
-    const form = $<HTMLFormElement>("#rules-form")!;
+    const form = $<HTMLFormElement>("#rules-form", el);
+    if (!form) return;
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = new FormData(form);
@@ -307,24 +320,24 @@ async function page(me: Profile | null, main: HTMLElement) {
           ${chip("Rechazada", "chip-red")}<button class="btn btn-sm" data-approve="${e.user_id}">Confirmar igual</button></div>`)
         .join("")}</div>`) : ""}`;
 
-    $$<HTMLButtonElement>("[data-approve]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-approve]", el).forEach((b) =>
       b.addEventListener("click", () => act(b, "#part-msg", () => call("admin", "review-participant", { season: y, user_id: b.dataset.approve, decision: "aprobar" }), "Participación confirmada.")),
     );
-    $$<HTMLButtonElement>("[data-reject]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-reject]", el).forEach((b) =>
       b.addEventListener("click", () => {
         const reason = prompt(`¿Por qué rechazás a ${b.dataset.name}? (mínimo 5 caracteres; lo va a ver el participante)`);
         if (reason === null) return;
         act(b, "#part-msg", () => call("admin", "review-participant", { season: y, user_id: b.dataset.reject, decision: "rechazar", reason }), "Participación rechazada.");
       }),
     );
-    $$<HTMLButtonElement>("[data-rm]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-rm]", el).forEach((b) =>
       b.addEventListener("click", () => {
         const reason = prompt(`¿Por qué removés a ${b.dataset.name}? (mínimo 5 caracteres; se borran su inscripción y sus predicciones)`);
         if (reason === null) return;
         act(b, "#part-msg", () => call("admin", "remove-participant", { season: y, user_id: b.dataset.rm, reason }), "Participante removido.");
       }),
     );
-    $$<HTMLButtonElement>("[data-drop]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-drop]", el).forEach((b) =>
       b.addEventListener("click", () => {
         if (!confirm(`¿Sacar el borrador de ${b.dataset.name}? Se borra lo que tenía armado. Si vuelve a entrar, puede empezar de nuevo.`)) return;
         act(b, "#part-msg", () => call("admin", "remove-participant", { season: y, user_id: b.dataset.drop, reason: "Borrador inactivo" }), "Borrador sacado.");
@@ -392,7 +405,7 @@ async function page(me: Profile | null, main: HTMLElement) {
         .join("")}</div>`)}
       ${panel(race.round ? `Ronda ${race.round}` : "Fecha", race.name, detail)}
     </div>`;
-    $$<HTMLButtonElement>("[data-race]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-race]", el).forEach((b) =>
       b.addEventListener("click", () => {
         selectedRace = Number(b.dataset.race);
         render();
@@ -421,14 +434,14 @@ async function page(me: Profile | null, main: HTMLElement) {
           .join("")}</div>`)}
     </div>`;
     const grid = (body: Record<string, unknown>, btn: HTMLButtonElement | null, ok: string) => act(btn, "#grid-msg", () => call("admin", "manage-grid", { season: y, ...body }), ok);
-    const tf = $<HTMLFormElement>("#team-form")!;
-    tf.addEventListener("submit", (e) => {
+    const tf = $<HTMLFormElement>("#team-form", el);
+    tf?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = new FormData(tf);
       grid({ op: "add-team", name: f.get("name"), colour: f.get("colour") }, tf.querySelector("button"), "Constructor cargado.");
     });
-    const df = $<HTMLFormElement>("#driver-form")!;
-    df.addEventListener("submit", (e) => {
+    const df = $<HTMLFormElement>("#driver-form", el);
+    df?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = new FormData(df);
       grid(
@@ -437,10 +450,10 @@ async function page(me: Profile | null, main: HTMLElement) {
         "Piloto cargado.",
       );
     });
-    $$<HTMLButtonElement>("[data-del-team]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-del-team]", el).forEach((b) =>
       b.addEventListener("click", () => confirm(`¿Eliminar ${b.dataset.delTeam}?`) && grid({ op: "delete-team", name: b.dataset.delTeam }, b, "Constructor eliminado.")),
     );
-    $$<HTMLButtonElement>("[data-del-driver]").forEach((b) =>
+    $$<HTMLButtonElement>("[data-del-driver]", el).forEach((b) =>
       b.addEventListener("click", () => confirm(`¿Eliminar al piloto #${b.dataset.delDriver}?`) && grid({ op: "delete-driver", number: Number(b.dataset.delDriver) }, b, "Piloto eliminado.")),
     );
   }
@@ -502,27 +515,29 @@ async function page(me: Profile | null, main: HTMLElement) {
       .join("")}</div>` : empty("book", "Sin actividad", "Cada acción del panel y de los participantes queda registrada acá."))}</section>`;
 
     const fillEntries = () => {
-      const kind = $<HTMLSelectElement>("#fix-kind")!.value;
-      const opts = kind === "driver" ? d.drivers.map((x) => [String(x.driver_number), `#${x.driver_number} ${x.full_name}`]) : d.teams.map((t) => [t.name, t.name]);
-      $("#fix-entry")!.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+      const kind = $<HTMLSelectElement>("#fix-kind", el);
+      const entry = $("#fix-entry", el);
+      if (!kind || !entry) return;
+      const opts = kind.value === "driver" ? d.drivers.map((x) => [String(x.driver_number), `#${x.driver_number} ${x.full_name}`]) : d.teams.map((t) => [t.name, t.name]);
+      entry.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
     };
     fillEntries();
-    $("#fix-kind")!.addEventListener("change", fillEntries);
+    $("#fix-kind", el)?.addEventListener("change", fillEntries);
 
-    $<HTMLButtonElement>("#do-sync")!.addEventListener("click", (e) =>
+    $<HTMLButtonElement>("#do-sync", el)?.addEventListener("click", (e) =>
       act(e.currentTarget as HTMLButtonElement, "#sync-msg", async () => {
         const r = await call<{ note?: string }>("sync", "sync-season", { season: y });
         if (r?.note) toast(r.note);
       }, "Sincronización completa."),
     );
-    $<HTMLButtonElement>("#do-recompute")!.addEventListener("click", (e) =>
+    $<HTMLButtonElement>("#do-recompute", el)?.addEventListener("click", (e) =>
       act(e.currentTarget as HTMLButtonElement, "#sync-msg", () => call("sync", "recompute-season", { season: y }), "Clasificación recalculada."),
     );
-    $<HTMLButtonElement>("#release-standings")?.addEventListener("click", (e) => {
+    $<HTMLButtonElement>("#release-standings", el)?.addEventListener("click", (e) => {
       if (!confirm("¿Soltar la carga manual? La próxima sincronización va a reemplazar el campeonato con lo que publique OpenF1. El orden de la carrera se mantiene hasta que la API lo publique.")) return;
       act(e.currentTarget as HTMLButtonElement, "#standing-msg", () => call("admin", "release-standings", { season: y }), "Listo. La próxima sincronización usa la API.");
     });
-    const sf = $<HTMLFormElement>("#last-race-form");
+    const sf = $<HTMLFormElement>("#last-race-form", el);
     sf?.querySelectorAll<HTMLSelectElement>("select[data-field=status]").forEach((sel) => {
       sel.addEventListener("change", () => {
         const pos = sf.querySelector<HTMLInputElement>(`input[data-driver="${sel.dataset.driver}"][data-field=position]`);
@@ -543,8 +558,8 @@ async function page(me: Profile | null, main: HTMLElement) {
       });
       act(sf.querySelector("button[type=submit]"), "#standing-msg", () => call("admin", "save-last-race", { season: y, session_key: last.session_key, finishes }), "Resultado guardado. El campeonato y el prode ya se actualizaron.");
     });
-    const ff = $<HTMLFormElement>("#fix-form")!;
-    ff.addEventListener("submit", (e) => {
+    const ff = $<HTMLFormElement>("#fix-form", el);
+    ff?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = new FormData(ff);
       act(ff.querySelector("button[type=submit]"), "#fix-msg", () =>
